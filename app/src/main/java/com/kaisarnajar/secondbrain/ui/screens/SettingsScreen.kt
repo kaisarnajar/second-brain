@@ -118,6 +118,8 @@ fun SettingsScreen(
                     }
                 }
 
+                VoiceSection(viewModel)
+
                 PrivacySection()
 
                 DataSection(dataViewModel)

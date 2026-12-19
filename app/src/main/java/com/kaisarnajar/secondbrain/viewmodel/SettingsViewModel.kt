@@ -26,6 +26,13 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setWallpaperColors(enabled) }
     }
 
+    val voiceLanguage: StateFlow<String> = settings.voiceLanguage
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+
+    fun setVoiceLanguage(tag: String) {
+        viewModelScope.launch { settings.setVoiceLanguage(tag) }
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
     }

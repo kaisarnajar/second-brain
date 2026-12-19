@@ -136,7 +136,8 @@ fun AskScreen(
         val typed = input
         voice.start(
             onText = { spoken -> input = VoiceErrors.join(typed, spoken) },
-            onError = { voiceMessage = it }
+            onError = { voiceMessage = it },
+            language = viewModel.voiceLanguage.value
         )
     }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

@@ -26,6 +26,7 @@ class SettingsRepository @Inject constructor(
         val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
         val WELCOME_DONE = booleanPreferencesKey("welcome_done")
         val CHAT_MODEL_ID = stringPreferencesKey("chat_model_id")
+        val VOICE_LANGUAGE = stringPreferencesKey("voice_language")
     }
 
     val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { prefs ->
@@ -46,6 +47,13 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setChatModelId(id: String) {
         context.settingsDataStore.edit { it[Keys.CHAT_MODEL_ID] = id }
+    }
+
+    /** The language voice input listens for, as a tag like "hi-IN"; empty follows the phone. */
+    val voiceLanguage: Flow<String> = context.settingsDataStore.data.map { it[Keys.VOICE_LANGUAGE].orEmpty() }
+
+    suspend fun setVoiceLanguage(tag: String) {
+        context.settingsDataStore.edit { it[Keys.VOICE_LANGUAGE] = tag }
     }
 
     suspend fun setWallpaperColors(enabled: Boolean) {

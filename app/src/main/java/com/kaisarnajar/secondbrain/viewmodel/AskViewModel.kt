@@ -19,6 +19,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.kaisarnajar.secondbrain.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -63,8 +64,13 @@ class AskViewModel @Inject constructor(
     private val ask: AskRepository,
     private val chats: ChatRepository,
     models: ModelManager,
-    notes: NoteRepository
+    notes: NoteRepository,
+    settings: SettingsRepository
 ) : ViewModel() {
+
+    /** The language voice questions are heard in; empty follows the phone. */
+    val voiceLanguage: StateFlow<String> = settings.voiceLanguage
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     /** Starter questions from the user's notes, shown on an empty chat. */
     val suggestions: StateFlow<List<String>> = notes.getAllNotes()

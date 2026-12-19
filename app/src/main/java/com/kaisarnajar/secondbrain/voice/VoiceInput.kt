@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,10 +35,10 @@ class VoiceInput(private val context: Context) {
      * Starts listening. [onText] gets the words so far as they come, then the final words.
      * [onError] gets a message to show, or nothing if the user simply stopped.
      */
-    fun start(onText: (String) -> Unit, onError: (String) -> Unit) {
+    fun start(onText: (String) -> Unit, onError: (String) -> Unit, language: String = "") {
         if (!available || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         cancel()
-        val intent = recognizeIntent()
+        val intent = recognizeIntent(language)
         val sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         recognizer = sr
         sr.setRecognitionListener(object : RecognitionListener {
@@ -95,10 +97,40 @@ class VoiceInput(private val context: Context) {
         _level.value = 0f
     }
 
-    private fun recognizeIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+    /**
+     * Languages the phone can listen for without the internet: those already on it, then
+     * those it can fetch. Gives null when the phone can't say (before Android 13).
+     */
+    fun languages(onResult: (VoiceLanguages?) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !available) return onResult(null)
+        val sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        sr.checkRecognitionSupport(recognizeIntent(""), context.mainExecutor, object : RecognitionSupportCallback {
+            override fun onSupportResult(support: RecognitionSupport) {
+                val installed = (support.installedOnDeviceLanguages + support.pendingOnDeviceLanguages).distinct()
+                onResult(VoiceLanguages(installed, support.supportedOnDeviceLanguages.filter { it !in installed }))
+                sr.destroy()
+            }
+
+            override fun onError(error: Int) {
+                onResult(null)
+                sr.destroy()
+            }
+        })
+    }
+
+    /** Asks the phone to fetch speech for [language] (it does so itself, in the background). */
+    fun download(language: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !available) return
+        val sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        runCatching { sr.triggerModelDownload(recognizeIntent(language)) }
+        sr.destroy()
+    }
+
+    private fun recognizeIntent(language: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        if (language.isNotEmpty()) putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
     }
 
     private fun bestOf(bundle: Bundle?): String? =
@@ -111,6 +143,16 @@ class VoiceInput(private val context: Context) {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> true
             else -> false
         }
+    }
+}
+
+/** Language tags the on-device recognizer has ([onPhone]) and can fetch ([canGet]). */
+data class VoiceLanguages(val onPhone: List<String>, val canGet: List<String>) {
+    companion object {
+        /** "hi-IN" → "Hindi (India)", in the phone's own language. */
+        fun displayName(tag: String): String =
+            java.util.Locale.forLanguageTag(tag).let { it.getDisplayName(it).replaceFirstChar { c -> c.titlecase(it) } }
+                .ifBlank { tag }
     }
 }
 
