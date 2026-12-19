@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,6 +41,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -50,9 +53,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.data.local.tagList
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -84,7 +87,20 @@ fun NotesScreen(
     val isImporting by viewModel.isImporting.collectAsState()
     val allTags by viewModel.allTags.collectAsState()
     val selectedTag by viewModel.selectedTag.collectAsState()
-    var noteToDelete by remember { mutableStateOf<NoteEntity?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val deleteWithUndo: (NoteEntity) -> Unit = { note ->
+        viewModel.deleteNote(note.id)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = "Deleted \"${note.title.ifBlank { "Untitled Note" }}\"",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.restoreNote(note)
+        }
+    }
     val listState = rememberLazyListState()
 
     // A new or edited note moves to the top; LazyColumn would otherwise keep the old
@@ -101,6 +117,7 @@ fun NotesScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -324,7 +341,7 @@ fun NotesScreen(
                             onClick = { onNavigateToEditor(note.id, false) },
                             onPinClick = { viewModel.togglePinned(note) },
                             onEditClick = { onNavigateToEditor(note.id, true) },
-                            onDeleteClick = { noteToDelete = note }
+                            onDeleteClick = { deleteWithUndo(note) }
                         )
                     }
                     if (pinnedNotes.isNotEmpty() && otherNotes.isNotEmpty()) {
@@ -336,7 +353,7 @@ fun NotesScreen(
                             onClick = { onNavigateToEditor(note.id, false) },
                             onPinClick = { viewModel.togglePinned(note) },
                             onEditClick = { onNavigateToEditor(note.id, true) },
-                            onDeleteClick = { noteToDelete = note }
+                            onDeleteClick = { deleteWithUndo(note) }
                         )
                     }
                 }
@@ -370,30 +387,6 @@ fun NotesScreen(
         }
     }
 
-    // Delete Dialog
-
-    noteToDelete?.let { note ->
-        AlertDialog(
-            onDismissRequest = { noteToDelete = null },
-            title = { Text("Delete Note") },
-            text = { Text("Are you sure you want to delete '${note.title.ifBlank { "Untitled Note" }}'?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteNote(note.id)
-                        noteToDelete = null
-                    }
-                ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { noteToDelete = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
 }
 
 @Composable

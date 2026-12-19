@@ -78,6 +78,13 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    /** Puts back a note removed with [deleteNote], keeping its id, pin and tags. */
+    fun restoreNote(note: NoteEntity) {
+        viewModelScope.launch {
+            repository.insertNote(note)
+        }
+    }
+
     fun saveNote(
         id: Long = 0,
         title: String,
