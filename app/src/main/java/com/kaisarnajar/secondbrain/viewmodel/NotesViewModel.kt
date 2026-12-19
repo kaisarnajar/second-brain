@@ -86,9 +86,10 @@ class NotesViewModel @Inject constructor(
                     )
                 )
             } else {
+                val existing = repository.getNoteById(id)
+                    ?: NoteEntity(id = id, title = "", content = "")
                 repository.updateNote(
-                    NoteEntity(
-                        id = id,
+                    existing.copy(
                         title = title.ifBlank { "Untitled Note" },
                         content = content,
                         timestamp = System.currentTimeMillis()
