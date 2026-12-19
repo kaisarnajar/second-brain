@@ -4,88 +4,113 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// Second Brain palette: a calm violet "ink" on warm paper, with teal and coral accents.
+// Second Brain "Paper & Ink": warm paper, near-black ink, one forest-green accent.
+// Ink (secondary) is for the strongest actions; green (primary) marks what's active or from the AI.
 
-private val Violet10 = Color(0xFF1B0F5E)
-private val Violet20 = Color(0xFF2E1F8F)
-private val Violet30 = Color(0xFF4433B8)
-private val Violet40 = Color(0xFF5B4BDB)
-private val Violet80 = Color(0xFFC4BBFF)
-private val Violet90 = Color(0xFFE6E1FF)
+private val Forest = Color(0xFF2E5E4E)
+private val ForestSoft = Color(0xFFDCE8E1)
+private val ForestDeep = Color(0xFF0F2A21)
+private val Mint = Color(0xFF8CC2AC)
+private val MintDeep = Color(0xFF24463A)
+private val MintPale = Color(0xFFCDE8DB)
 
-private val Teal30 = Color(0xFF0F5A4E)
-private val Teal40 = Color(0xFF2B7A6B)
-private val Teal80 = Color(0xFF8FD5C3)
-private val Teal90 = Color(0xFFC8F0E4)
+private val Ink = Color(0xFF1D1B16)
+private val InkSoft = Color(0xFF2A2721)
+private val Paper = Color(0xFFF7F3EB)
+private val PaperBright = Color(0xFFFFFDF8)
+private val Night = Color(0xFF16150F)
+private val NightInk = Color(0xFFEEE8DC)
 
-private val Coral30 = Color(0xFF8A3419)
-private val Coral40 = Color(0xFFC0532D)
-private val Coral80 = Color(0xFFFFB59A)
-private val Coral90 = Color(0xFFFFDBCE)
-
-private val Red40 = Color(0xFFBA1A1A)
-private val Red80 = Color(0xFFFFB4AB)
+private val Sienna = Color(0xFF9A5B2E)
+private val SiennaSoft = Color(0xFFF5E3D3)
+private val Apricot = Color(0xFFE0A574)
+private val ApricotDeep = Color(0xFF4A3020)
 
 val LightColors = lightColorScheme(
-    primary = Violet40,
+    primary = Forest,
     onPrimary = Color.White,
-    primaryContainer = Violet90,
-    onPrimaryContainer = Violet10,
-    secondary = Teal40,
-    onSecondary = Color.White,
-    secondaryContainer = Teal90,
-    onSecondaryContainer = Color(0xFF00201A),
-    tertiary = Coral40,
+    primaryContainer = ForestSoft,
+    onPrimaryContainer = ForestDeep,
+    secondary = Ink,
+    onSecondary = Paper,
+    secondaryContainer = Color(0xFFE9E3D6),
+    onSecondaryContainer = Ink,
+    tertiary = Sienna,
     onTertiary = Color.White,
-    tertiaryContainer = Coral90,
-    onTertiaryContainer = Color(0xFF3A0B00),
-    error = Red40,
-    background = Color(0xFFFBF8F4),
-    onBackground = Color(0xFF1C1A22),
-    surface = Color(0xFFFBF8F4),
-    onSurface = Color(0xFF1C1A22),
-    surfaceVariant = Color(0xFFECE6EE),
-    onSurfaceVariant = Color(0xFF5E5A66),
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFFF4F0EB),
-    surfaceContainerHigh = Color(0xFFEEE9E3),
-    surfaceContainerHighest = Color(0xFFE8E2DC),
-    outline = Color(0xFF8F8A96),
-    outlineVariant = Color(0xFFE3DDD6),
-    inverseSurface = Color(0xFF312F37),
-    inverseOnSurface = Color(0xFFF4EFF4),
-    inversePrimary = Violet80
+    tertiaryContainer = SiennaSoft,
+    onTertiaryContainer = Color(0xFF3A1C06),
+    error = Color(0xFFB3261E),
+    onError = Color.White,
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
+    background = Paper,
+    onBackground = Ink,
+    surface = Paper,
+    onSurface = Ink,
+    surfaceVariant = Color(0xFFEAE4D8),
+    onSurfaceVariant = Color(0xFF5E584D),
+    surfaceContainerLowest = PaperBright,
+    surfaceContainerLow = Color(0xFFFBF8F2),
+    surfaceContainer = Color(0xFFF1ECE2),
+    surfaceContainerHigh = Color(0xFFEAE4D8),
+    surfaceContainerHighest = Color(0xFFE2DBCD),
+    outline = Color(0xFF8A8375),
+    outlineVariant = Color(0xFFDDD5C5),
+    inverseSurface = InkSoft,
+    inverseOnSurface = Paper,
+    inversePrimary = Mint,
+    scrim = Color.Black
 )
 
 val DarkColors = darkColorScheme(
-    primary = Violet80,
-    onPrimary = Violet20,
-    primaryContainer = Violet30,
-    onPrimaryContainer = Violet90,
-    secondary = Teal80,
-    onSecondary = Color(0xFF00382F),
-    secondaryContainer = Teal30,
-    onSecondaryContainer = Teal90,
-    tertiary = Coral80,
-    onTertiary = Color(0xFF5A1A04),
-    tertiaryContainer = Coral30,
-    onTertiaryContainer = Coral90,
-    error = Red80,
-    background = Color(0xFF121117),
-    onBackground = Color(0xFFE7E3EC),
-    surface = Color(0xFF121117),
-    onSurface = Color(0xFFE7E3EC),
-    surfaceVariant = Color(0xFF2A2732),
-    onSurfaceVariant = Color(0xFFC9C3D1),
-    surfaceContainerLowest = Color(0xFF0D0C11),
-    surfaceContainerLow = Color(0xFF1A1820),
-    surfaceContainer = Color(0xFF1F1D25),
-    surfaceContainerHigh = Color(0xFF29272F),
-    surfaceContainerHighest = Color(0xFF34323A),
-    outline = Color(0xFF938E9C),
-    outlineVariant = Color(0xFF3A3742),
-    inverseSurface = Color(0xFFE7E3EC),
-    inverseOnSurface = Color(0xFF312F37),
-    inversePrimary = Violet40
+    primary = Mint,
+    onPrimary = ForestDeep,
+    primaryContainer = MintDeep,
+    onPrimaryContainer = MintPale,
+    secondary = NightInk,
+    onSecondary = Night,
+    secondaryContainer = Color(0xFF34312A),
+    onSecondaryContainer = NightInk,
+    tertiary = Apricot,
+    onTertiary = Color(0xFF2E1605),
+    tertiaryContainer = ApricotDeep,
+    onTertiaryContainer = Color(0xFFFBDCC4),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410),
+    errorContainer = Color(0xFF8C1D18),
+    onErrorContainer = Color(0xFFF9DEDC),
+    background = Night,
+    onBackground = NightInk,
+    surface = Night,
+    onSurface = NightInk,
+    surfaceVariant = Color(0xFF2A2821),
+    onSurfaceVariant = Color(0xFFB5AE9F),
+    surfaceContainerLowest = Color(0xFF100F0B),
+    surfaceContainerLow = Color(0xFF1C1B16),
+    surfaceContainer = Color(0xFF211F19),
+    surfaceContainerHigh = Color(0xFF2A2821),
+    surfaceContainerHighest = Color(0xFF34312A),
+    outline = Color(0xFF8F887B),
+    outlineVariant = Color(0xFF2E2B24),
+    inverseSurface = NightInk,
+    inverseOnSurface = Night,
+    inversePrimary = Forest,
+    scrim = Color.Black
 )
+
+/** Soft tints that tell tags apart at a glance. The same tag always gets the same tint. */
+object TagTints {
+    private val light = listOf(
+        Color(0xFFF3E3B5), Color(0xFFD9E5F7), Color(0xFFD6EBDF),
+        Color(0xFFE7DEF6), Color(0xFFF6DCD2), Color(0xFFDDE9E9)
+    )
+    private val dark = listOf(
+        Color(0xFF3A321E), Color(0xFF1F2B45), Color(0xFF1C3329),
+        Color(0xFF2A2440), Color(0xFF3D2620), Color(0xFF1E3333)
+    )
+
+    fun of(tag: String, darkTheme: Boolean): Color {
+        val palette = if (darkTheme) dark else light
+        return palette[Math.floorMod(tag.lowercase().hashCode(), palette.size)]
+    }
+}

@@ -107,7 +107,7 @@ fun SettingsScreen(
                         SettingsRow(
                             icon = Icons.Outlined.Wallpaper,
                             title = "Wallpaper colors",
-                            description = "Use your wallpaper's colors instead of the Second Brain palette",
+                            description = "Take the accent colour from your wallpaper",
                             onClick = { viewModel.setWallpaperColors(!wallpaperColors) },
                             trailing = { Switch(checked = wallpaperColors, onCheckedChange = viewModel::setWallpaperColors) }
                         )
@@ -140,13 +140,16 @@ fun SettingsScreen(
 
     if (showLicenses) {
         val text = remember {
-            runCatching {
-                context.assets.open("licenses/PlusJakartaSans-OFL.txt").bufferedReader().use { it.readText() }
-            }.getOrDefault("")
+            FONT_LICENSES.joinToString("\n\n") { (name, file) ->
+                val body = runCatching {
+                    context.assets.open("licenses/$file").bufferedReader().use { it.readText() }
+                }.getOrDefault("")
+                "$name\n\n$body"
+            }
         }
         AlertDialog(
             onDismissRequest = { showLicenses = false },
-            title = { Text("Plus Jakarta Sans") },
+            title = { Text("Fonts") },
             text = {
                 Text(
                     text,
@@ -160,6 +163,13 @@ fun SettingsScreen(
         )
     }
 }
+
+/** The bundled fonts and their license files in assets/licenses. */
+private val FONT_LICENSES = listOf(
+    "Newsreader" to "Newsreader-OFL.txt",
+    "Inter" to "Inter-OFL.txt",
+    "JetBrains Mono" to "JetBrainsMono-OFL.txt"
+)
 
 private fun appVersion(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName

@@ -22,5 +22,8 @@ object Spacing {
     val xxl = 32.dp
 
     /** Horizontal padding for screen content. */
-    val screen = 20.dp
+    val screen = 24.dp
 }
+
+/** Thickness of the hairlines that separate list rows. */
+val Hairline = 1.dp
