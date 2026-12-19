@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -70,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
+import com.kaisarnajar.secondbrain.search.IndexStatus
 import com.kaisarnajar.secondbrain.ui.components.EmptyState
 import com.kaisarnajar.secondbrain.ui.components.NoteActionsSheet
 import com.kaisarnajar.secondbrain.ui.components.NoteCard
@@ -95,6 +98,7 @@ fun NotesScreen(
     val importProgress by viewModel.importProgress.collectAsState()
     val allTags by viewModel.allTags.collectAsState()
     val selectedTag by viewModel.selectedTag.collectAsState()
+    val indexStatus by viewModel.indexStatus.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -198,6 +202,7 @@ fun NotesScreen(
                         Spacer(Modifier.height(Spacing.md))
                         TagFilterRow(allTags, selectedTag, viewModel::onTagSelected)
                     }
+                    IndexingLine(indexStatus)
                 }
             }
 
@@ -357,6 +362,26 @@ private fun ImportingDialog(progress: ImportProgress) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** A quiet line under the search box while notes are being prepared for smart search. */
+@Composable
+private fun IndexingLine(status: IndexStatus?) {
+    AnimatedVisibility(visible = status?.running == true && status.total > 0) {
+        val s = status ?: return@AnimatedVisibility
+        Column(Modifier.padding(top = Spacing.md, start = Spacing.xs, end = Spacing.xs)) {
+            Text(
+                "Preparing notes for smart search · ${s.done} of ${s.total}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            LinearProgressIndicator(
+                progress = { if (s.total == 0) 0f else s.done.toFloat() / s.total },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

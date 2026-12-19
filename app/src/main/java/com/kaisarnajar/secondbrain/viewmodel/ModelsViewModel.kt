@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.kaisarnajar.secondbrain.search.IndexStatus
+import com.kaisarnajar.secondbrain.search.SearchIndex
 import javax.inject.Inject
 
 data class ModelRow(
@@ -57,8 +59,17 @@ class ModelsViewModel @Inject constructor(
     private val models: ModelManager,
     private val downloads: ModelDownloads,
     private val importer: ModelImporter,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    private val searchIndex: SearchIndex
 ) : ViewModel() {
+
+    val indexStatus: StateFlow<IndexStatus?> = searchIndex.status
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun rebuildIndex() {
+        searchIndex.rebuild(viewModelScope)
+        viewModelScope.launch { _messages.send("Rebuilding the search index") }
+    }
 
     private val recommendedId = ModelCatalog.defaultChatModel(models.totalRamGb).id
 

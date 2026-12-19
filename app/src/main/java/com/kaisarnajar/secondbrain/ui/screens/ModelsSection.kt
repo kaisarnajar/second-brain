@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.SdStorage
+import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import com.kaisarnajar.secondbrain.ai.ModelRole
 import com.kaisarnajar.secondbrain.ai.download.DownloadState
 import com.kaisarnajar.secondbrain.ui.components.SettingsDivider
 import com.kaisarnajar.secondbrain.ui.components.SettingsGroup
+import com.kaisarnajar.secondbrain.search.IndexStatus
 import com.kaisarnajar.secondbrain.ui.components.SettingsRow
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.util.Sizes
@@ -59,11 +61,20 @@ import com.kaisarnajar.secondbrain.viewmodel.ModelImportProgress
 import com.kaisarnajar.secondbrain.viewmodel.ModelRow
 import com.kaisarnajar.secondbrain.viewmodel.ModelsViewModel
 
+internal fun indexLabel(status: IndexStatus): String = when {
+    status.running && status.total > 0 -> "Preparing note ${status.done + 1} of ${status.total}"
+    status.running -> "Getting ready…"
+    status.allNotes == 0 -> "No notes yet"
+    status.indexedNotes >= status.allNotes -> "All ${status.allNotes} notes ready"
+    else -> "${status.indexedNotes} of ${status.allNotes} notes ready · the rest are next"
+}
+
 /** The "AI models" group in Settings: pick, download, import and delete models. */
 @Composable
 fun ModelsSection(viewModel: ModelsViewModel, onOpenModelSetup: (String) -> Unit) {
     val state by viewModel.state.collectAsState()
     val importing by viewModel.importProgress.collectAsState()
+    val index by viewModel.indexStatus.collectAsState()
     var sheetFor by remember { mutableStateOf<ModelRow?>(null) }
     var confirmDelete by remember { mutableStateOf<ModelInfo?>(null) }
 
@@ -80,6 +91,25 @@ fun ModelsSection(viewModel: ModelsViewModel, onOpenModelSetup: (String) -> Unit
         state.embedding.forEach { row ->
             SettingsDivider()
             ModelRowItem(row, Icons.Outlined.ManageSearch) { sheetFor = row }
+        }
+        index?.takeIf { it.modelReady }?.let { status ->
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Outlined.TravelExplore,
+                title = "Search index",
+                description = indexLabel(status),
+                trailing = {
+                    TextButton(onClick = viewModel::rebuildIndex, enabled = !status.running) { Text("Rebuild") }
+                },
+                below = if (status.running) {
+                    {
+                        LinearProgressIndicator(
+                            progress = { if (status.total == 0) 0f else status.done.toFloat() / status.total },
+                            modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm)
+                        )
+                    }
+                } else null
+            )
         }
         SettingsDivider()
         SettingsRow(

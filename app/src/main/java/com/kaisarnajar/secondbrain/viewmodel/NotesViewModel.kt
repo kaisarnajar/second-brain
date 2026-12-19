@@ -19,14 +19,21 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import com.kaisarnajar.secondbrain.search.IndexStatus
+import com.kaisarnajar.secondbrain.search.SearchIndex
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class NotesViewModel @Inject constructor(
     private val repository: NoteRepository,
-    private val importRepository: ImportRepository
+    private val importRepository: ImportRepository,
+    searchIndex: SearchIndex
 ) : ViewModel() {
+
+    /** Shown on the home screen while notes are being prepared for smart search. */
+    val indexStatus: StateFlow<IndexStatus?> = searchIndex.status
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
