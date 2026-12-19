@@ -87,6 +87,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
 
+    // DataStore
+    implementation(libs.androidx.datastore.preferences)
+
     // ML Kit Text Recognition
     implementation(libs.mlkit.text.recognition)
 
