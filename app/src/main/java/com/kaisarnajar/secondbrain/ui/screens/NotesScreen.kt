@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
+import com.kaisarnajar.secondbrain.data.local.tagList
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -457,8 +458,13 @@ private fun NoteCard(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
+            val tags = note.tagList
+            val dateAndTags = if (tags.isEmpty()) formattedDate
+            else formattedDate + "  ·  " + tags.joinToString("  ") { "#$it" }
             Text(
-                text = formattedDate,
+                text = dateAndTags,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )

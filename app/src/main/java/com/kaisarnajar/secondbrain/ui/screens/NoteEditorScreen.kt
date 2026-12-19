@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kaisarnajar.secondbrain.data.local.tagList
+import com.kaisarnajar.secondbrain.ui.components.TagEditor
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,6 +47,7 @@ fun NoteEditorScreen(
 
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
+    var tags by remember { mutableStateOf(emptyList<String>()) }
     var isLoaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(noteId) {
@@ -53,6 +56,7 @@ fun NoteEditorScreen(
             if (existingNote != null) {
                 title = existingNote.title
                 content = existingNote.content
+                tags = existingNote.tagList
             }
             isLoaded = true
         }
@@ -64,6 +68,7 @@ fun NoteEditorScreen(
                 id = noteId ?: 0L,
                 title = title,
                 content = content,
+                tags = tags,
                 onComplete = onNavigateBack
             )
         } else {
@@ -137,6 +142,15 @@ fun NoteEditorScreen(
                     disabledBorderColor = Color.Transparent
                 )
             )
+
+            if (isEditing || tags.isNotEmpty()) {
+                TagEditor(
+                    tags = tags,
+                    editable = isEditing,
+                    onTagsChange = { tags = it },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
