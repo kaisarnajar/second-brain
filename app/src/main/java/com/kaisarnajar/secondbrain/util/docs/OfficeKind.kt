@@ -21,6 +21,18 @@ enum class OfficeKind(
         listOf("application/vnd.oasis.opendocument.text"),
         listOf("odt"),
         OdtReader::read
+    ),
+    WEB_PAGE(
+        "Web page",
+        listOf("text/html", "application/xhtml+xml"),
+        listOf("html", "htm", "xhtml"),
+        HtmlReader::read
+    ),
+    RICH_TEXT(
+        "Rich Text",
+        listOf("application/rtf", "text/rtf"),
+        listOf("rtf"),
+        RtfReader::read
     );
 
     fun read(input: InputStream): String = reader(input)
