@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -183,7 +184,7 @@ fun AskScreen(
                         keyboard?.hide()
                     }
                 }
-                else -> Messages(state, onOpenNote)
+                else -> Messages(state, onOpenNote, viewModel::retryDespiteLowMemory)
             }
         }
 
@@ -223,7 +224,7 @@ fun AskScreen(
 }
 
 @Composable
-private fun Messages(state: AskUiState, onOpenNote: (Long) -> Unit) {
+private fun Messages(state: AskUiState, onOpenNote: (Long) -> Unit, onTryAnyway: () -> Unit) {
     val listState = rememberLazyListState()
     val last = state.messages.lastOrNull()
     // Follow the answer as it's written.
@@ -239,7 +240,10 @@ private fun Messages(state: AskUiState, onOpenNote: (Long) -> Unit) {
     ) {
         items(state.messages, key = { it.id }) { message ->
             if (message.fromUser) Question(message.text)
-            else Answer(message, if (message.live) state.phase else null, state.readingNotes, onOpenNote)
+            else Answer(
+                message, if (message.live) state.phase else null, state.readingNotes, onOpenNote,
+                onTryAnyway = if (message.id == state.messages.last().id && !state.answering) onTryAnyway else null
+            )
         }
     }
 }
@@ -260,7 +264,13 @@ private fun Question(text: String) {
 }
 
 @Composable
-private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int, onOpenNote: (Long) -> Unit) {
+private fun Answer(
+    message: ChatMessage,
+    phase: AnswerPhase?,
+    readingNotes: Int,
+    onOpenNote: (Long) -> Unit,
+    onTryAnyway: (() -> Unit)? = null
+) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -283,6 +293,13 @@ private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int,
                 Column {
                     if (message.failed) {
                         Text(message.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+                        if (message.lowMemory && onTryAnyway != null) {
+                            OutlinedButton(
+                                onClick = onTryAnyway,
+                                shape = CircleShape,
+                                modifier = Modifier.padding(top = Spacing.md)
+                            ) { Text("Try anyway") }
+                        }
                     } else {
                         val byNumber = remember(message.sources) { message.sources.associateBy { it.number } }
                         MarkdownText(

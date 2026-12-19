@@ -9,6 +9,9 @@ import java.io.File
 interface DeviceInfo {
     val totalRamBytes: Long
     fun freeBytes(dir: File): Long
+
+    /** Memory free for apps right now, read fresh each time. */
+    fun availableRamBytes(): Long = totalRamBytes
 }
 
 class AndroidDeviceInfo(private val context: Context) : DeviceInfo {
@@ -16,6 +19,12 @@ class AndroidDeviceInfo(private val context: Context) : DeviceInfo {
         val info = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
         info.totalMem
+    }
+
+    override fun availableRamBytes(): Long {
+        val info = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
+        return info.availMem
     }
 
     override fun freeBytes(dir: File): Long {

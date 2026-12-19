@@ -8,6 +8,8 @@ import com.kaisarnajar.secondbrain.ask.AskEvent
 import com.kaisarnajar.secondbrain.ask.AskRepository
 import com.kaisarnajar.secondbrain.ask.ChatRepository
 import com.kaisarnajar.secondbrain.ask.Reason
+import com.kaisarnajar.secondbrain.ai.llm.LowMemoryException
+import com.kaisarnajar.secondbrain.util.Sizes
 import com.kaisarnajar.secondbrain.ask.SuggestedQuestions
 import com.kaisarnajar.secondbrain.data.repository.NoteRepository
 import com.kaisarnajar.secondbrain.data.local.ConversationSummary
@@ -41,7 +43,9 @@ data class ChatMessage(
     val stopped: Boolean = false,
     val failed: Boolean = false,
     /** How long the answer took on the phone, for answers given in this session. */
-    val seconds: Float? = null
+    val seconds: Float? = null,
+    /** Failed because memory was short; the question can be tried again anyway. */
+    val lowMemory: Boolean = false
 )
 
 data class AskUiState(
@@ -86,6 +90,13 @@ class AskViewModel @Inject constructor(
         viewModelScope.launch { chats.delete(conversationId) }
     }
 
+    /** Ask the last question again, loading the model even though memory looked short. */
+    fun retryDespiteLowMemory() {
+        val question = _state.value.messages.lastOrNull { it.fromUser }?.text ?: return
+        ask.allowLowMemoryOnce()
+        send(question)
+    }
+
     fun send(question: String) {
         val text = question.trim()
         if (text.isEmpty() || _state.value.answering) return
@@ -127,8 +138,13 @@ class AskViewModel @Inject constructor(
                             updateAnswer(answerId) { it.copy(text = written, sources = sources, live = false, seconds = seconds) }
                         }
                         is AskEvent.Failed -> {
-                            written = if (event.reason == Reason.NO_CHAT_MODEL) NO_MODEL else FAILED
-                            updateAnswer(answerId) { it.copy(text = written, live = false, failed = true) }
+                            written = when (event.reason) {
+                                Reason.NO_CHAT_MODEL -> NO_MODEL
+                                Reason.LOW_MEMORY -> event.lowMemory?.let(::lowMemoryMessage) ?: FAILED
+                                Reason.ERROR -> FAILED
+                            }
+                            val lowMemory = event.reason == Reason.LOW_MEMORY
+                            updateAnswer(answerId) { it.copy(text = written, live = false, failed = true, lowMemory = lowMemory) }
                         }
                     }
                 }
@@ -179,6 +195,11 @@ class AskViewModel @Inject constructor(
 
     companion object {
         const val NO_MODEL = "Ask needs the AI model. Set it up in Settings → AI models."
+
+        fun lowMemoryMessage(e: LowMemoryException): String =
+            "Not enough free memory for ${e.modelName} right now: ${Sizes.format(e.freeBytes)} free, " +
+                "it needs about ${Sizes.format(e.neededBytes)}. Close a few apps and try again, " +
+                "or pick a smaller model in Settings → AI models."
         const val FAILED = "Something went wrong while answering. Please try again."
     }
 }

@@ -2,6 +2,7 @@ package com.kaisarnajar.secondbrain.ask
 
 import com.kaisarnajar.secondbrain.ai.llm.ChatTurn
 import com.kaisarnajar.secondbrain.ai.llm.LlmEngine
+import com.kaisarnajar.secondbrain.ai.llm.LowMemoryException
 import com.kaisarnajar.secondbrain.ai.llm.NoChatModelException
 import com.kaisarnajar.secondbrain.data.local.NoteDao
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
@@ -21,10 +22,10 @@ sealed interface AskEvent {
     /** The answer so far. */
     data class Answer(val text: String) : AskEvent
     data class Done(val text: String) : AskEvent
-    data class Failed(val reason: Reason) : AskEvent
+    data class Failed(val reason: Reason, val lowMemory: LowMemoryException? = null) : AskEvent
 }
 
-enum class Reason { NO_CHAT_MODEL, ERROR }
+enum class Reason { NO_CHAT_MODEL, LOW_MEMORY, ERROR }
 
 /** Answers questions from the user's notes, on the phone. */
 class AskRepository @Inject constructor(
@@ -35,6 +36,9 @@ class AskRepository @Inject constructor(
     private val prompts = PromptBuilder()
 
     fun isAvailable(): Boolean = llm.isAvailable()
+
+    /** The user chose to load the model even though memory looks short. */
+    fun allowLowMemoryOnce() = llm.allowLowMemoryOnce()
 
     fun ask(question: String, history: List<ChatTurn> = emptyList()): Flow<AskEvent> = flow {
         if (!llm.isAvailable()) {
@@ -61,6 +65,9 @@ class AskRepository @Inject constructor(
             }
         } catch (e: NoChatModelException) {
             emit(AskEvent.Failed(Reason.NO_CHAT_MODEL))
+            return@flow
+        } catch (e: LowMemoryException) {
+            emit(AskEvent.Failed(Reason.LOW_MEMORY, e))
             return@flow
         }
         emit(AskEvent.Done(answer.toString().trim()))

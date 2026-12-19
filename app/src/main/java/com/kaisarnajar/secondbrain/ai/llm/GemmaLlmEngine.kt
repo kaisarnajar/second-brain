@@ -11,6 +11,8 @@ import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.kaisarnajar.secondbrain.ai.ModelInfo
+import com.kaisarnajar.secondbrain.ai.DeviceInfo
+import com.kaisarnajar.secondbrain.ai.MemoryCheck
 import com.kaisarnajar.secondbrain.ai.ModelManager
 import com.kaisarnajar.secondbrain.data.settings.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -37,7 +39,8 @@ import javax.inject.Singleton
 class GemmaLlmEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val models: ModelManager,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    private val device: DeviceInfo
 ) : LlmEngine {
 
     private class Loaded(val model: ModelInfo, val engine: Engine, val backend: String)
@@ -47,6 +50,7 @@ class GemmaLlmEngine @Inject constructor(
     private var loaded: Loaded? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var idleUnload: Job? = null
+    @Volatile private var skipMemoryCheck = false
 
     /** "GPU" or "CPU" once loaded; shown in Settings and logs. */
     @Volatile var backendInUse: String? = null
@@ -79,9 +83,19 @@ class GemmaLlmEngine @Inject constructor(
         }
     }.flowOn(Dispatchers.Default)
 
+    override fun allowLowMemoryOnce() {
+        skipMemoryCheck = true
+    }
+
     private fun engineFor(model: ModelInfo): Engine {
         loaded?.let { if (it.model == model) return it.engine else it.engine.close() }
         loaded = null
+        val free = device.availableRamBytes()
+        if (!skipMemoryCheck && !MemoryCheck.hasRoom(model, free)) {
+            Log.w(TAG, "Not loading ${model.name}: $free bytes free, ${MemoryCheck.neededBytes(model)} needed")
+            throw LowMemoryException(model.name, free, MemoryCheck.neededBytes(model))
+        }
+        skipMemoryCheck = false
         val path = models.fileFor(model, model.files.single()).path
         val started = System.currentTimeMillis()
         val (engine, backend) = try {

@@ -32,6 +32,13 @@ interface LlmEngine {
 
     /** Frees the model's memory; it loads again on next use. */
     suspend fun release()
+
+    /** Load the model next time even if memory looks short; the user chose to try anyway. */
+    fun allowLowMemoryOnce() {}
 }
 
 class NoChatModelException : IllegalStateException("No chat model on this phone yet")
+
+/** Too little free memory to load [modelName] now: [freeBytes] free, about [neededBytes] needed. */
+class LowMemoryException(val modelName: String, val freeBytes: Long, val neededBytes: Long) :
+    IllegalStateException("Not enough free memory to load $modelName")
