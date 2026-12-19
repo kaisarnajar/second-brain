@@ -27,10 +27,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -63,17 +61,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.ui.components.EmptyState
+import com.kaisarnajar.secondbrain.ui.components.NoteActionsSheet
 import com.kaisarnajar.secondbrain.ui.components.NoteCard
 import com.kaisarnajar.secondbrain.ui.components.ScreenHeader
 import com.kaisarnajar.secondbrain.ui.components.SearchField
 import com.kaisarnajar.secondbrain.ui.components.SectionHeader
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.util.DateLabels
+import com.kaisarnajar.secondbrain.util.shareNote
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 import kotlinx.coroutines.launch
 
@@ -287,7 +290,7 @@ private fun TagFilterRow(tags: List<String>, selected: String?, onSelect: (Strin
     }
 }
 
-/** A card plus its long-press menu (Pin, Edit, Delete). */
+/** A card whose long-press opens the note actions sheet. */
 @Composable
 private fun NoteGridItem(
     note: NoteEntity,
@@ -295,32 +298,26 @@ private fun NoteGridItem(
     onTogglePin: (NoteEntity) -> Unit,
     onDelete: (NoteEntity) -> Unit
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Box {
-        NoteCard(
-            note = note,
-            onClick = { onNavigateToEditor(note.id, false) },
-            onLongClick = { menuOpen = true }
-        )
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(if (note.pinned) "Unpin" else "Pin") },
-                leadingIcon = { Icon(Icons.Outlined.PushPin, contentDescription = null) },
-                onClick = { menuOpen = false; onTogglePin(note) }
-            )
-            DropdownMenuItem(
-                text = { Text("Edit") },
-                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                onClick = { menuOpen = false; onNavigateToEditor(note.id, true) }
-            )
-            DropdownMenuItem(
-                text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                },
-                onClick = { menuOpen = false; onDelete(note) }
-            )
+    var sheetOpen by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    NoteCard(
+        note = note,
+        onClick = { onNavigateToEditor(note.id, false) },
+        onLongClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            sheetOpen = true
         }
+    )
+    if (sheetOpen) {
+        NoteActionsSheet(
+            note = note,
+            onDismiss = { sheetOpen = false },
+            onTogglePin = { onTogglePin(note) },
+            onEdit = { onNavigateToEditor(note.id, true) },
+            onShare = { shareNote(context, note) },
+            onDelete = { onDelete(note) }
+        )
     }
 }
 
