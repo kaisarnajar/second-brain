@@ -24,7 +24,8 @@ class GemmaLlmEngineTest {
     private val engine = GemmaLlmEngine(
         context,
         ModelManager(File(context.filesDir, "models"), AndroidDeviceInfo(context)),
-        SettingsRepository(context)
+        SettingsRepository(context),
+        AndroidDeviceInfo(context)
     )
 
     @After

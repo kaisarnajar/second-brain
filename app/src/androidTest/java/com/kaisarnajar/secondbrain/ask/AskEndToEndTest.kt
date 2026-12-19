@@ -32,7 +32,7 @@ class AskEndToEndTest {
     private val models = ModelManager(File(context.filesDir, "models"), AndroidDeviceInfo(context))
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
     private val embedder = GemmaEmbedder(context, models)
-    private val llm = GemmaLlmEngine(context, models, SettingsRepository(context))
+    private val llm = GemmaLlmEngine(context, models, SettingsRepository(context), AndroidDeviceInfo(context))
 
     @After
     fun tearDown() = runBlocking<Unit> {

@@ -3,6 +3,7 @@ package com.kaisarnajar.secondbrain.di
 import android.content.Context
 import androidx.room.Room
 import com.kaisarnajar.secondbrain.data.local.ALL_MIGRATIONS
+import com.kaisarnajar.secondbrain.data.local.AttachmentDao
 import com.kaisarnajar.secondbrain.data.local.AppDatabase
 import com.kaisarnajar.secondbrain.data.local.ChunkDao
 import com.kaisarnajar.secondbrain.data.local.ConversationDao
@@ -45,4 +46,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideConversationDao(database: AppDatabase): ConversationDao = database.conversationDao()
+
+    @Provides
+    @Singleton
+    fun provideAttachmentDao(database: AppDatabase): AttachmentDao = database.attachmentDao()
 }
