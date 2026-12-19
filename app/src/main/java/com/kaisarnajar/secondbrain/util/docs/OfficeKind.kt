@@ -15,6 +15,12 @@ enum class OfficeKind(
         listOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
         listOf("docx"),
         DocxReader::read
+    ),
+    OPEN_DOCUMENT(
+        "OpenDocument",
+        listOf("application/vnd.oasis.opendocument.text"),
+        listOf("odt"),
+        OdtReader::read
     );
 
     fun read(input: InputStream): String = reader(input)
