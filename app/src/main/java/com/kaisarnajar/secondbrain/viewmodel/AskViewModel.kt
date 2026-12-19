@@ -8,6 +8,7 @@ import com.kaisarnajar.secondbrain.ask.AskEvent
 import com.kaisarnajar.secondbrain.ask.AskRepository
 import com.kaisarnajar.secondbrain.ask.ChatRepository
 import com.kaisarnajar.secondbrain.ask.Reason
+import com.kaisarnajar.secondbrain.data.local.ConversationSummary
 import com.kaisarnajar.secondbrain.data.local.SourceCodec
 import com.kaisarnajar.secondbrain.data.local.SourceRef
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -65,6 +66,15 @@ class AskViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), models.activeChatModel(null) != null)
 
     private var answering: Job? = null
+
+    /** Saved chats, newest first. */
+    val history: StateFlow<List<ConversationSummary>> = chats.conversations()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun delete(conversationId: Long) {
+        if (_state.value.conversationId == conversationId) newChat()
+        viewModelScope.launch { chats.delete(conversationId) }
+    }
 
     fun send(question: String) {
         val text = question.trim()

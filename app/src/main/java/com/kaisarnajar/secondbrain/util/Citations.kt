@@ -27,4 +27,7 @@ object Citations {
     /** The numbers cited, in the order first used. */
     fun used(text: String): List<Int> =
         PATTERN.findAll(text).flatMap { m -> m.groupValues[1].split(',').map { it.trim().toInt() } }.distinct().toList()
+
+    /** Plain text without citation marks, for previews. */
+    fun strip(text: String): String = PATTERN.replace(text, "").replace(Regex(" +([.,;:])"), "$1")
 }

@@ -32,4 +32,9 @@ class CitationsTest {
         assertEquals(listOf(2, 1, 3), Citations.used("x [2] y [1, 2] z [3][1]"))
         assertEquals(emptyList<Int>(), Citations.used("none"))
     }
+
+    @Test
+    fun stripRemovesMarks() {
+        assertEquals("Paid 4,200. Done.", Citations.strip("Paid 4,200 [1]. Done [1, 2]."))
+    }
 }

@@ -48,6 +48,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ModalBottomSheet
+import com.kaisarnajar.secondbrain.data.local.ConversationSummary
+import com.kaisarnajar.secondbrain.util.DateLabels
+import com.kaisarnajar.secondbrain.util.Markdown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -83,6 +93,8 @@ fun AskScreen(
     val modelReady by viewModel.modelReady.collectAsState()
     var input by rememberSaveable { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
+    val history by viewModel.history.collectAsState()
+    var showHistory by rememberSaveable { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -91,6 +103,11 @@ fun AskScreen(
             .imePadding()
     ) {
         ScreenHeader(title = "Ask", eyebrow = "Answers from your notes") {
+            if (history.isNotEmpty()) {
+                IconButton(onClick = { showHistory = true }) {
+                    Icon(Icons.Outlined.History, contentDescription = "Past chats")
+                }
+            }
             if (state.messages.isNotEmpty()) {
                 IconButton(onClick = viewModel::newChat) {
                     Icon(Icons.Outlined.AddComment, contentDescription = "New chat")
@@ -116,6 +133,16 @@ fun AskScreen(
                 )
                 else -> Messages(state, onOpenNote)
             }
+        }
+
+        if (showHistory) {
+            HistorySheet(
+                chats = history,
+                currentId = state.conversationId,
+                onOpen = { viewModel.open(it); showHistory = false },
+                onDelete = viewModel::delete,
+                onDismiss = { showHistory = false }
+            )
         }
 
         if (modelReady) {
@@ -209,6 +236,61 @@ private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int,
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Past chats: open one to read or continue it, or delete it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HistorySheet(
+    chats: List<ConversationSummary>,
+    currentId: Long?,
+    onOpen: (Long) -> Unit,
+    onDelete: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            "Past chats",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.sm)
+        )
+        if (chats.isEmpty()) {
+            Text(
+                "No chats yet.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(Spacing.xl)
+            )
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xxl)) {
+            items(chats, key = { it.id }) { chat ->
+                ListItem(
+                    headlineContent = { Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = {
+                        val preview = chat.preview?.let { text ->
+                            Citations.strip(Markdown.toPlainText(text)).lines()
+                                .joinToString(" ") { it.trim().removePrefix("•").removePrefix("*").trim() }
+                        }
+                        Text(
+                            listOfNotNull(DateLabels.relative(chat.updatedAt), preview?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    trailingContent = {
+                        IconButton(onClick = { onDelete(chat.id) }) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete chat: ${chat.title}")
+                        }
+                    },
+                    colors = ListItemDefaults.colors(
+                        containerColor = if (chat.id == currentId) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+                    ),
+                    modifier = Modifier
+                        .animateItem()
+                        .clickable { onOpen(chat.id) }
+                )
             }
         }
     }
