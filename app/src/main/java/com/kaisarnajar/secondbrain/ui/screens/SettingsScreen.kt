@@ -111,7 +111,7 @@ fun SettingsScreen(
                         SettingsRow(
                             icon = Icons.Outlined.Wallpaper,
                             title = "Wallpaper colors",
-                            description = "Take the accent colour from your wallpaper",
+                            description = "Take the accent color from your wallpaper",
                             onClick = { viewModel.setWallpaperColors(!wallpaperColors) },
                             trailing = { Switch(checked = wallpaperColors, onCheckedChange = viewModel::setWallpaperColors) }
                         )
