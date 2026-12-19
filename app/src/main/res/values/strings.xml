@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Second Brain</string>
+    <string name="share_label">Save to Second Brain</string>
 </resources>

@@ -33,6 +33,17 @@ class ImportRepository @Inject constructor(
         )
     }
 
+    /** Saves text shared from another app (a web link, a message, a selection) as a note. */
+    suspend fun importSharedText(subject: String?, text: String): Long? {
+        val body = text.trim()
+        if (body.isEmpty()) return null
+        val title = subject?.trim()?.takeIf { it.isNotEmpty() }
+            ?: body.lineSequence().first().take(60).trim()
+        return noteRepository.insertNote(
+            NoteEntity(title = title, content = body, source = "Shared text", timestamp = System.currentTimeMillis())
+        )
+    }
+
     companion object {
         private const val TAG = "ImportRepository"
 

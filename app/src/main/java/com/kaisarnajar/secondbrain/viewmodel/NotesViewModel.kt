@@ -73,6 +73,13 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun importSharedText(subject: String?, text: String) {
+        viewModelScope.launch {
+            val id = importRepository.importSharedText(subject, text)
+            _importResults.send(ImportResult(imported = if (id != null) 1 else 0, failed = if (id != null) 0 else 1))
+        }
+    }
+
     fun togglePinned(note: NoteEntity) {
         viewModelScope.launch {
             repository.setPinned(note.id, !note.pinned)
