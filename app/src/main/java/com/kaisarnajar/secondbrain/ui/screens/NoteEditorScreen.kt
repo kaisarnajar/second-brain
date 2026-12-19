@@ -59,6 +59,14 @@ import kotlinx.coroutines.flow.Flow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.outlined.AutoAwesome
 import com.kaisarnajar.secondbrain.ui.components.SectionHeader
+import androidx.compose.foundation.border
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import com.kaisarnajar.secondbrain.data.local.AttachmentEntity
+import com.kaisarnajar.secondbrain.ui.theme.Hairline
+import com.kaisarnajar.secondbrain.util.AttachmentPreview
+import com.kaisarnajar.secondbrain.util.Sizes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
@@ -228,7 +236,11 @@ fun NoteEditorScreen(
             )
         } else note?.let { current ->
             Box(Modifier.fillMaxSize()) {
-                ReadingBody(current, related, onOpenNote, Modifier.padding(innerPadding))
+                val attachments by remember(current.id) { viewModel.attachments(current.id) }.collectAsState(emptyList())
+                ReadingBody(
+                    current, related, onOpenNote, Modifier.padding(innerPadding),
+                    originals = { attachments.forEach { OriginalCard(it, viewModel.fileOf(it)) } }
+                )
                 ReadingBar(
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
                     pinned = note!!.pinned,
@@ -292,7 +304,8 @@ private fun ReadingBody(
     note: NoteEntity,
     related: List<Pair<NoteEntity, Float>>,
     onOpenNote: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    originals: @Composable () -> Unit = {}
 ) {
     SelectionContainer(modifier.fillMaxSize()) {
         Column(
@@ -317,6 +330,7 @@ private fun ReadingBody(
                 }
             }
             RowDivider(Modifier.padding(vertical = Spacing.xl))
+            originals()
             if (note.content.isBlank()) {
                 Text("This note is empty.", style = AppType.reading, color = MaterialTheme.colorScheme.outline)
             } else {
@@ -325,6 +339,64 @@ private fun ReadingBody(
             if (related.isNotEmpty()) {
                 RelatedNotes(related, onOpenNote)
             }
+        }
+    }
+}
+
+/** The original file kept with the note: a picture of it, its name and size, and Open original. */
+@Composable
+private fun OriginalCard(attachment: AttachmentEntity, file: java.io.File) {
+    val context = LocalContext.current
+    val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { 340.dp.roundToPx() }
+    val thumbnail by produceState<android.graphics.Bitmap?>(null, attachment.id) {
+        value = AttachmentPreview.thumbnail(file, attachment.mimeType, widthPx)
+    }
+    var cantOpen by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = Spacing.xl)
+            .border(Hairline, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.medium)
+            .clip(MaterialTheme.shapes.medium)
+    ) {
+        thumbnail?.let { bitmap ->
+            androidx.compose.foundation.Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "Preview of ${attachment.fileName}",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 220.dp)
+                    .background(Color.White)
+            )
+            RowDivider()
+        }
+        Row(
+            Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                AiLabel("Original · ${Sizes.format(attachment.sizeBytes)}")
+                Text(
+                    attachment.fileName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TextButton(onClick = { cantOpen = !AttachmentPreview.open(context, file, attachment.mimeType) }) {
+                Text("Open original")
+            }
+        }
+        if (cantOpen) {
+            Text(
+                "No app on this phone can open this kind of file.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = Spacing.lg, bottom = Spacing.sm)
+            )
         }
     }
 }

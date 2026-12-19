@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.data.local.NoteTags
+import com.kaisarnajar.secondbrain.data.AttachmentStore
+import com.kaisarnajar.secondbrain.data.local.AttachmentEntity
 import com.kaisarnajar.secondbrain.data.repository.ImportRepository
 import com.kaisarnajar.secondbrain.data.repository.LargePdf
 import com.kaisarnajar.secondbrain.util.DocumentParser
@@ -44,8 +46,15 @@ class NotesViewModel @Inject constructor(
     searchIndex: SearchIndex,
     private val retriever: Retriever,
     private val noteAi: NoteAi,
-    models: ModelManager
+    models: ModelManager,
+    private val attachmentStore: AttachmentStore
 ) : ViewModel() {
+
+    /** The original files kept with [noteId]. */
+    fun attachments(noteId: Long): Flow<List<AttachmentEntity>> = attachmentStore.observeForNote(noteId)
+
+    fun fileOf(attachment: AttachmentEntity): java.io.File = attachmentStore.fileOf(attachment)
+
 
     /** True when a chat model is on the phone, so AI actions can be offered. */
     val aiAvailable: StateFlow<Boolean> = models.statuses
