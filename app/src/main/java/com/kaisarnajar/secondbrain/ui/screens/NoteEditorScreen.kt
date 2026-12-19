@@ -1,5 +1,7 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import com.kaisarnajar.secondbrain.ui.components.AppSheet
+import com.kaisarnajar.secondbrain.ui.components.AppDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -46,7 +47,6 @@ import com.kaisarnajar.secondbrain.ai.llm.TitleAndTags
 import com.kaisarnajar.secondbrain.data.local.NoteTags
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -270,7 +270,7 @@ fun NoteEditorScreen(
     }
 
     if (confirmDelete) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete this note?") },
             text = { Text("\"${note?.title?.ifBlank { "Untitled" }}\" will be removed from this phone.") },
@@ -534,7 +534,7 @@ private fun SummarySheet(
         }
         done = true
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AppSheet(onDismiss) {
         Column(
             Modifier
                 .padding(horizontal = Spacing.xl)
@@ -589,7 +589,7 @@ private fun SuggestionDialog(
     var useTitle by remember { mutableStateOf(suggestion.title != null) }
     var chosen by remember { mutableStateOf(newTags.toSet()) }
     val empty = suggestion.title == null && newTags.isEmpty()
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
         title = { Text(if (empty) "No suggestions" else "Suggestions") },

@@ -1,5 +1,6 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import com.kaisarnajar.secondbrain.ui.components.AppDialog
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Wallpaper
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -152,7 +152,7 @@ fun SettingsScreen(
                 "$name\n\n$body"
             }
         }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { showLicenses = false },
             title = { Text("Fonts") },
             text = {

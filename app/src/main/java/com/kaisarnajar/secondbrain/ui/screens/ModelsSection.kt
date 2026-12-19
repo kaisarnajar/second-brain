@@ -1,5 +1,7 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import com.kaisarnajar.secondbrain.ui.components.AppSheet
+import com.kaisarnajar.secondbrain.ui.components.AppDialog
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,14 +27,12 @@ import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.TravelExplore
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -143,7 +143,7 @@ fun ModelsSection(viewModel: ModelsViewModel, onOpenModelSetup: (String) -> Unit
     }
 
     confirmDelete?.let { model ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text("Delete ${model.name}?") },
             text = {
@@ -227,7 +227,7 @@ private fun ModelSheet(
 ) {
     val context = LocalContext.current
     val model = row.model
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AppSheet(onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(bottom = Spacing.lg)) {
             Column(Modifier.padding(horizontal = Spacing.screen)) {
                 Text(model.name, style = MaterialTheme.typography.titleLarge)
@@ -274,7 +274,7 @@ private fun SheetAction(icon: ImageVector, label: String, tint: Color = Color.Un
 
 @Composable
 private fun ImportDialog(progress: ModelImportProgress) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = {},
         confirmButton = {},
         title = { Text(if (progress.checking) "Checking ${progress.name}" else "Importing ${progress.name}") },

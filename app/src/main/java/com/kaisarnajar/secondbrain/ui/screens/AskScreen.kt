@@ -1,5 +1,6 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import com.kaisarnajar.secondbrain.ui.components.AppSheet
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -69,7 +70,6 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ModalBottomSheet
 import com.kaisarnajar.secondbrain.data.local.ConversationSummary
 import com.kaisarnajar.secondbrain.util.DateLabels
 import com.kaisarnajar.secondbrain.util.Markdown
@@ -349,7 +349,7 @@ private fun HistorySheet(
     onDelete: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AppSheet(onDismiss) {
         Text(
             "Past chats",
             style = MaterialTheme.typography.titleLarge,

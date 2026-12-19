@@ -14,7 +14,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,19 +35,16 @@ fun NoteActionsSheet(
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    AppSheet(onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(bottom = Spacing.lg)) {
             Text(
                 note.title.ifBlank { "Untitled" },
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.sm)
             )
-            HorizontalDivider(Modifier.padding(vertical = Spacing.sm))
+            RowDivider(Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.sm))
             SheetAction(Icons.Outlined.PushPin, if (note.pinned) "Unpin" else "Pin to top") { onDismiss(); onTogglePin() }
             SheetAction(Icons.Outlined.Edit, "Edit") { onDismiss(); onEdit() }
             SheetAction(Icons.Outlined.Share, "Share") { onDismiss(); onShare() }
