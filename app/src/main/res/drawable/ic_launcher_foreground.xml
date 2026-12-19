@@ -1,10 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A page of paper with a folded corner, three ink lines and a small spark: notes with a bit of AI. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,28c-14.36,0 -26,11.64 -26,26s11.64,26 26,26 26,-11.64 26,-26 -11.64,-26 -26,-26zM54,72c-9.94,0 -18,-8.06 -18,-18s8.06,-18 18,-18 18,8.06 18,18 -8.06,18 -18,18z" />
+        android:fillColor="#F7F3EB"
+        android:pathData="M40,30H62L72,40V74Q72,78 68,78H40Q36,78 36,74V34Q36,30 40,30Z" />
+    <path
+        android:fillColor="#D9D0BE"
+        android:pathData="M62,30V36Q62,40 66,40H72Z" />
+    <path
+        android:fillColor="#1D1B16"
+        android:pathData="M43.5,46h19a1.5,1.5 0,0 1,0 3h-19a1.5,1.5 0,0 1,0 -3zM43.5,53h22a1.5,1.5 0,0 1,0 3h-22a1.5,1.5 0,0 1,0 -3zM43.5,60h11a1.5,1.5 0,0 1,0 3h-11a1.5,1.5 0,0 1,0 -3z" />
+    <path
+        android:fillColor="#2E5E4E"
+        android:pathData="M63,60Q64,66 70,67Q64,68 63,74Q62,68 56,67Q62,66 63,60Z" />
 </vector>
