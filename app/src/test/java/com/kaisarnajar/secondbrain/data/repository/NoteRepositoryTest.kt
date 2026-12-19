@@ -93,6 +93,8 @@ private class FakeNoteDao : NoteDao {
 
     override suspend fun allNotesOnce(): List<NoteEntity> = notesMap.values.sortedBy { it.id }
 
+    override suspend fun deleteAll() = notesMap.clear()
+
     override suspend fun getNoteById(id: Long): NoteEntity? {
         return notesMap[id]
     }

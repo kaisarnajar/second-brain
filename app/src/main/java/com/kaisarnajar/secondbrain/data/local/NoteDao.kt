@@ -46,5 +46,9 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteNoteById(id: Long)
+
+    /** Deletes every note (and, through the database, its search sections). */
+    @Query("DELETE FROM notes")
+    suspend fun deleteAll()
 }
 

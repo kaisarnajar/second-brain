@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kaisarnajar.secondbrain.data.backup.NoteBackup
 import com.kaisarnajar.secondbrain.data.local.NoteDao
+import com.kaisarnajar.secondbrain.data.DataEraser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -25,8 +26,17 @@ import javax.inject.Inject
 @HiltViewModel
 class DataViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val notes: NoteDao
+    private val notes: NoteDao,
+    private val eraser: DataEraser
 ) : ViewModel() {
+
+    val modelBytes: Long get() = eraser.modelBytes()
+
+    /** Deletes every note and chat; with [models], the AI models too. */
+    fun eraseAll(models: Boolean) = run {
+        eraser.eraseAll(models)
+        if (models) "Erased all notes, chats and AI models" else "Erased all notes and chats"
+    }
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
