@@ -1,10 +1,10 @@
 package com.kaisarnajar.secondbrain.viewmodel
 
-import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
+import com.kaisarnajar.secondbrain.data.repository.ImportRepository
 import com.kaisarnajar.secondbrain.data.repository.NoteRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,7 +20,8 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class NotesViewModel @Inject constructor(
-    private val repository: NoteRepository
+    private val repository: NoteRepository,
+    private val importRepository: ImportRepository
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -47,32 +48,17 @@ class NotesViewModel @Inject constructor(
         _searchQuery.value = query
     }
 
-    fun importFile(context: Context, uri: Uri, onResult: ((Boolean) -> Unit)? = null) {
+    fun importFile(uri: Uri, onResult: ((Boolean) -> Unit)? = null) {
         viewModelScope.launch {
             _isImporting.value = true
             try {
-                val parsed = com.kaisarnajar.secondbrain.util.DocumentParser.parseDocument(context, uri)
-                if (parsed.content.isNotBlank() || parsed.title.isNotBlank()) {
-                    repository.insertNote(
-                        NoteEntity(
-                            title = parsed.title,
-                            content = parsed.content,
-                            timestamp = System.currentTimeMillis()
-                        )
-                    )
-                    onResult?.invoke(true)
-                } else {
-                    onResult?.invoke(false)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                onResult?.invoke(false)
+                val noteId = importRepository.importUri(uri)
+                onResult?.invoke(noteId != null)
             } finally {
                 _isImporting.value = false
             }
         }
     }
-
 
     fun deleteNote(id: Long) {
         viewModelScope.launch {

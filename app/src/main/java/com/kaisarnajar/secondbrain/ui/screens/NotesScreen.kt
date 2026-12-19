@@ -63,7 +63,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -73,7 +72,6 @@ fun NotesScreen(
     viewModel: NotesViewModel,
     onNavigateToEditor: (Long?, Boolean) -> Unit
 ) {
-    val context = LocalContext.current
     val notes by viewModel.notes.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isImporting by viewModel.isImporting.collectAsState()
@@ -82,7 +80,7 @@ fun NotesScreen(
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let { viewModel.importFile(context, it) }
+        uri?.let { viewModel.importFile(it) }
     }
 
     Scaffold(
