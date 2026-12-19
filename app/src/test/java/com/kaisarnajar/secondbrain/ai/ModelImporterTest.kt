@@ -25,9 +25,9 @@ class ModelImporterTest {
 
     @Test
     fun matchesByNameIgnoringCase() {
-        val (model, file) = importer().match("Sentencepiece.model", null)!!
-        assertEquals(ModelCatalog.EMBEDDING_GEMMA, model)
-        assertEquals("sentencepiece.model", file.fileName)
+        val (model, file) = importer().match("Gemma3-1B-IT-int4.litertlm", null)!!
+        assertEquals(ModelCatalog.GEMMA_3_1B, model)
+        assertEquals("gemma3-1b-it-int4.litertlm", file.fileName)
     }
 
     @Test
@@ -47,11 +47,11 @@ class ModelImporterTest {
     fun wrongContentIsRejectedAndNothingIsLeftBehind() = runBlocking {
         val manager = ModelManager(tmp.root, device)
         val outcome = ModelImporter(manager).import(
-            "sentencepiece.model", null, { ByteArrayInputStream(ByteArray(100)) }
+            "gemma3-1b-it-int4.litertlm", null, { ByteArrayInputStream(ByteArray(100)) }
         )
         assertTrue(outcome is ModelImporter.Outcome.Damaged)
-        val model = ModelCatalog.EMBEDDING_GEMMA
-        assertFalse(manager.fileFor(model, model.files[1]).exists())
-        assertFalse(manager.partFileFor(model, model.files[1]).exists())
+        val model = ModelCatalog.GEMMA_3_1B
+        assertFalse(manager.fileFor(model, model.files[0]).exists())
+        assertFalse(manager.partFileFor(model, model.files[0]).exists())
     }
 }

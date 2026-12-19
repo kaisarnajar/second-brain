@@ -140,7 +140,10 @@ before more screens are built. Later phases (Ask, Settings, Models) use this des
 - `ChunkEntity(noteId, index, text, vector BLOB)` with cascade delete.
 - Test: DAO + migration unit tests.
 
-**22. `Embedder` wrapper around EmbeddingGemma**
+**21b. Switch search to EmbeddingGemma 2** *(added)*
+- EmbeddingGemma 2 Text 270M is open (Apache 2.0, 165 MB, one `.litertlm` file) and runs on LiteRT-LM, so it downloads inside the app like the chat model and the separate RAG library is removed. No manual download is needed for search.
+
+**22. `Embedder` wrapper around EmbeddingGemma 2**
 - Loads the embedding model, turns text into a vector, behind an interface so tests can use a fake.
 - Test: on device, log vector size and time per chunk.
 
@@ -237,6 +240,6 @@ before more screens are built. Later phases (Ask, Settings, Models) use this des
 
 ## Open points to confirm
 
-- **Model download source (decided: option A):** Gemma 4 E2B is not gated and downloads inside the app. EmbeddingGemma and the Gemma 3 1B fallback are license-gated, so you accept the license and download them; I copy them to the phone and the app gets an "Import model file" option.
+- **Model download source (decided: option A):** Gemma 4 E2B and EmbeddingGemma 2 are not gated and download inside the app. The optional Gemma 3 1B is license-gated: you accept the license, download it, and add it with "Import model files" in Settings.
 - **Vector search:** plain cosine similarity in Kotlin (no extra database). Fine for thousands of notes; can switch to ObjectBox later if needed.
 - **Branch:** work on `feature/on-device-rag`, not on `main`; every commit is pushed right away.

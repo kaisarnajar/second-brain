@@ -21,7 +21,7 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
-        // The on-device AI libraries ship native code for 64-bit ARM phones only.
+        // Only 64-bit ARM phones: they're the ones with enough memory for the AI models.
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -53,15 +53,6 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-        jniLibs {
-            // Parts of the RAG library the app doesn't use: we only need its EmbeddingGemma model.
-            // Chunking and vector search are done in Kotlin over Room.
-            excludes += listOf(
-                "**/libgecko_embedding_model_jni.so",
-                "**/libsqlite_vector_store_jni.so",
-                "**/libtext_chunker_jni.so"
-            )
         }
     }
 }
@@ -114,12 +105,8 @@ dependencies {
     // DataStore
     implementation(libs.androidx.datastore.preferences)
 
-    // On-device AI: Gemma chat models (LiteRT-LM) and EmbeddingGemma for search (AI Edge RAG).
-    // The RAG library's MediaPipe chat engine is left out; LiteRT-LM does the chat.
+    // On-device AI: Gemma chat models and EmbeddingGemma 2 for search, both on LiteRT-LM.
     implementation(libs.litertlm.android)
-    implementation(libs.localagents.rag) {
-        exclude(group = "com.google.mediapipe", module = "tasks-genai")
-    }
 
     // Background model downloads
     implementation(libs.androidx.work.runtime.ktx)
