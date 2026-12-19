@@ -39,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.heading
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import com.kaisarnajar.secondbrain.ai.llm.TitleAndTags
@@ -281,7 +282,11 @@ private fun ReadingBody(
                 .padding(horizontal = Spacing.screen)
                 .padding(bottom = 120.dp)
         ) {
-            Text(note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                note.title.ifBlank { "Untitled" },
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() }
+            )
             Spacer(Modifier.height(Spacing.sm))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

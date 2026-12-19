@@ -53,7 +53,12 @@ fun NoteCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(
+                onClick = onClick,
+                onClickLabel = "Open note",
+                onLongClick = onLongClick,
+                onLongClickLabel = if (onLongClick != null) "More actions" else null
+            ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = cardColor()),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)

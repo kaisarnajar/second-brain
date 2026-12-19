@@ -197,7 +197,12 @@ private fun Messages(state: AskUiState, onOpenNote: (Long) -> Unit) {
 
 @Composable
 private fun Question(text: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = "You asked: $text" },
+        horizontalArrangement = Arrangement.End
+    ) {
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
