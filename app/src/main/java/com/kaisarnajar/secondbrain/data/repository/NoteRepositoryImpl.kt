@@ -31,6 +31,10 @@ class NoteRepositoryImpl @Inject constructor(
         noteDao.updateNote(note)
     }
 
+    override suspend fun setPinned(id: Long, pinned: Boolean) {
+        noteDao.setPinned(id, pinned)
+    }
+
     override suspend fun deleteNoteById(id: Long) {
         noteDao.deleteNoteById(id)
     }

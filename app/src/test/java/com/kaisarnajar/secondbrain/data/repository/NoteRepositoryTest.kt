@@ -62,14 +62,24 @@ class NoteRepositoryTest {
         assertEquals(1, searchResults.size)
         assertEquals("Kotlin Coroutines", searchResults[0].title)
     }
-}
 
+    @Test
+    fun pinnedNotesComeFirst(): Unit = runBlocking {
+        repository.insertNote(NoteEntity(id = 1L, title = "Old", content = "", timestamp = 1))
+        repository.insertNote(NoteEntity(id = 2L, title = "New", content = "", timestamp = 2))
+
+        repository.setPinned(1L, true)
+
+        val notes = repository.getAllNotes().first()
+        assertEquals(listOf("Old", "New"), notes.map { it.title })
+    }
+}
 
 private class FakeNoteDao : NoteDao {
     private val notesMap = mutableMapOf<Long, NoteEntity>()
 
     override fun getAllNotes(): Flow<List<NoteEntity>> {
-        return flowOf(notesMap.values.sortedByDescending { it.timestamp })
+        return flowOf(notesMap.values.sortedWith(compareByDescending<NoteEntity> { it.pinned }.thenByDescending { it.timestamp }))
     }
 
     override suspend fun getNoteById(id: Long): NoteEntity? {
@@ -91,6 +101,10 @@ private class FakeNoteDao : NoteDao {
 
     override suspend fun updateNote(note: NoteEntity) {
         notesMap[note.id] = note
+    }
+
+    override suspend fun setPinned(id: Long, pinned: Boolean) {
+        notesMap[id]?.let { notesMap[id] = it.copy(pinned = pinned) }
     }
 
     override suspend fun deleteNoteById(id: Long) {

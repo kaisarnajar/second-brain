@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -285,13 +287,27 @@ fun NotesScreen(
                     contentPadding = PaddingValues(bottom = 80.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(
-                        items = notes,
-                        key = { it.id }
-                    ) { note ->
+                    val (pinnedNotes, otherNotes) = notes.partition { it.pinned }
+                    if (pinnedNotes.isNotEmpty()) {
+                        item(key = "header_pinned") { SectionHeader("Pinned") }
+                    }
+                    items(items = pinnedNotes, key = { it.id }) { note ->
                         NoteCard(
                             note = note,
                             onClick = { onNavigateToEditor(note.id, false) },
+                            onPinClick = { viewModel.togglePinned(note) },
+                            onEditClick = { onNavigateToEditor(note.id, true) },
+                            onDeleteClick = { noteToDelete = note }
+                        )
+                    }
+                    if (pinnedNotes.isNotEmpty() && otherNotes.isNotEmpty()) {
+                        item(key = "header_others") { SectionHeader("Others") }
+                    }
+                    items(items = otherNotes, key = { it.id }) { note ->
+                        NoteCard(
+                            note = note,
+                            onClick = { onNavigateToEditor(note.id, false) },
+                            onPinClick = { viewModel.togglePinned(note) },
                             onEditClick = { onNavigateToEditor(note.id, true) },
                             onDeleteClick = { noteToDelete = note }
                         )
@@ -357,6 +373,7 @@ fun NotesScreen(
 private fun NoteCard(
     note: NoteEntity,
     onClick: () -> Unit,
+    onPinClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
@@ -391,6 +408,18 @@ private fun NoteCard(
                     modifier = Modifier.weight(1f)
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onPinClick,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (note.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                            contentDescription = if (note.pinned) "Unpin Note" else "Pin Note",
+                            tint = if (note.pinned) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     IconButton(
                         onClick = onEditClick,
                         modifier = Modifier.size(32.dp)
@@ -435,4 +464,14 @@ private fun NoteCard(
             )
         }
     }
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+    )
 }

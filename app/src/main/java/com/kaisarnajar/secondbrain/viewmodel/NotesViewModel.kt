@@ -60,6 +60,12 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun togglePinned(note: NoteEntity) {
+        viewModelScope.launch {
+            repository.setPinned(note.id, !note.pinned)
+        }
+    }
+
     fun deleteNote(id: Long) {
         viewModelScope.launch {
             repository.deleteNoteById(id)
