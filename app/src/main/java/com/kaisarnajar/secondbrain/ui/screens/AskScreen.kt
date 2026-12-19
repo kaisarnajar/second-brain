@@ -48,6 +48,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AssistChip
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
+import com.kaisarnajar.secondbrain.util.Citations
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -105,7 +114,7 @@ fun AskScreen(
                     message = "Answers come only from what you've written, and point to the notes they used.",
                     modifier = Modifier.align(Alignment.Center)
                 )
-                else -> Messages(state)
+                else -> Messages(state, onOpenNote)
             }
         }
 
@@ -126,7 +135,7 @@ fun AskScreen(
 }
 
 @Composable
-private fun Messages(state: AskUiState) {
+private fun Messages(state: AskUiState, onOpenNote: (Long) -> Unit) {
     val listState = rememberLazyListState()
     val last = state.messages.lastOrNull()
     // Follow the answer as it's written.
@@ -142,7 +151,7 @@ private fun Messages(state: AskUiState) {
     ) {
         items(state.messages, key = { it.id }) { message ->
             if (message.fromUser) Question(message.text)
-            else Answer(message, if (message.live) state.phase else null, state.readingNotes)
+            else Answer(message, if (message.live) state.phase else null, state.readingNotes, onOpenNote)
         }
     }
 }
@@ -162,7 +171,7 @@ private fun Question(text: String) {
 }
 
 @Composable
-private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int) {
+private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int, onOpenNote: (Long) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -183,7 +192,13 @@ private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int)
                     if (message.failed) {
                         Text(message.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
                     } else {
-                        MarkdownText(message.text)
+                        val byNumber = remember(message.sources) { message.sources.associateBy { it.number } }
+                        MarkdownText(
+                            message.text,
+                            citable = byNumber.keys,
+                            onCitation = { n -> byNumber[n]?.let { onOpenNote(it.noteId) } }
+                        )
+                        if (!message.live) SourceChips(message, onOpenNote)
                     }
                     if (message.stopped) {
                         Text(
@@ -194,6 +209,50 @@ private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int)
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The notes an answer cited; tap one to open it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SourceChips(message: ChatMessage, onOpenNote: (Long) -> Unit) {
+    val cited = remember(message.text, message.sources) {
+        val used = Citations.used(message.text)
+        message.sources.filter { it.number in used }.sortedBy { it.number }
+    }
+    if (cited.isEmpty()) return
+    Column(Modifier.padding(top = Spacing.md)) {
+        Text(
+            "From your notes",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.size(Spacing.xs))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            cited.forEach { source ->
+                AssistChip(
+                    onClick = { onOpenNote(source.noteId) },
+                    label = { Text(source.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        ) {
+                            Text(
+                                source.number.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .widthIn(max = 280.dp)
+                        .semantics { contentDescription = "Open note ${source.number}: ${source.title}" }
+                )
             }
         }
     }
