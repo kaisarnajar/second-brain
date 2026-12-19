@@ -24,7 +24,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "second_brain_db"
-        ).fallbackToDestructiveMigration().build()
+        ).build()
     }
 
     @Provides
