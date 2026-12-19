@@ -17,8 +17,12 @@ navigationCompose = "2.8.4"
 mlkitTextRecognition = "16.0.1"
 datastore = "1.1.1"
 kotlinxSerialization = "1.8.1"
+litertlm = "0.21.0"
+localagentsRag = "0.3.0"
 
 [libraries]
+litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
+localagents-rag = { group = "com.google.ai.edge.localagents", name = "localagents-rag", version.ref = "localagentsRag" }
 kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "kotlinxSerialization" }
 androidx-test-core = { group = "androidx.test", name = "core-ktx", version = "1.6.1" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
