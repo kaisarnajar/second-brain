@@ -55,4 +55,12 @@ class MarkdownTest {
     fun plainTextIsUnchanged() {
         assertEquals(listOf(Block.Paragraph(listOf(Inline("2 * 3 = 6")))), Markdown.parse("2 * 3 = 6"))
     }
+
+    @Test
+    fun plainTextDropsSymbols() {
+        assertEquals(
+            "Title\nSome bold text\n• item",
+            Markdown.toPlainText("# Title\n\nSome **bold** text\n\n- item\n---")
+        )
+    }
 }

@@ -112,4 +112,17 @@ object Markdown {
         if (last < text.length) out += Inline(text.substring(last))
         return out
     }
+
+    /** Note text with Markdown symbols removed, for one-line or card previews. */
+    fun toPlainText(markdown: String): String =
+        parse(markdown).joinToString("\n") { block ->
+            when (block) {
+                is Block.Heading -> block.text.joinToString("") { it.text }
+                is Block.Paragraph -> block.text.joinToString("") { it.text }
+                is Block.ListItem -> block.marker + " " + block.text.joinToString("") { it.text }
+                is Block.Quote -> block.text.joinToString("") { it.text }
+                is Block.Code -> block.code
+                Block.Rule -> ""
+            }
+        }.replace(Regex("\n{2,}"), "\n").trim()
 }
