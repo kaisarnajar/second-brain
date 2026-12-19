@@ -24,6 +24,7 @@ class SettingsRepository @Inject constructor(
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
+        val WELCOME_DONE = booleanPreferencesKey("welcome_done")
     }
 
     val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { prefs ->
@@ -31,6 +32,13 @@ class SettingsRepository @Inject constructor(
     }
 
     val wallpaperColors: Flow<Boolean> = context.settingsDataStore.data.map { it[Keys.WALLPAPER_COLORS] ?: false }
+
+    /** False until the first-launch welcome has been seen. */
+    val welcomeDone: Flow<Boolean> = context.settingsDataStore.data.map { it[Keys.WELCOME_DONE] ?: false }
+
+    suspend fun setWelcomeDone() {
+        context.settingsDataStore.edit { it[Keys.WELCOME_DONE] = true }
+    }
 
     suspend fun setWallpaperColors(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.WALLPAPER_COLORS] = enabled }

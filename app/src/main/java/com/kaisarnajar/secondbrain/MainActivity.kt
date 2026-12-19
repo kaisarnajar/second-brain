@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by settings.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
             val wallpaperColors by settings.wallpaperColors.collectAsState(initial = false)
+            // null while the setting loads, so the first frame doesn't flash the wrong screen.
+            val welcomeDone by settings.welcomeDone.collectAsState(initial = null)
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -51,7 +53,9 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             SecondBrainTheme(darkTheme = darkTheme, dynamicColor = wallpaperColors) {
-                SecondBrainNavGraph(notesViewModel = notesViewModel)
+                welcomeDone?.let { done ->
+                    SecondBrainNavGraph(notesViewModel = notesViewModel, showWelcome = !done)
+                }
             }
         }
     }

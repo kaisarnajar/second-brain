@@ -41,6 +41,7 @@ import com.kaisarnajar.secondbrain.ui.screens.AskScreen
 import com.kaisarnajar.secondbrain.ui.screens.NoteEditorScreen
 import com.kaisarnajar.secondbrain.ui.screens.NotesScreen
 import com.kaisarnajar.secondbrain.ui.screens.SettingsScreen
+import com.kaisarnajar.secondbrain.ui.screens.WelcomeScreen
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 
 object Screen {
@@ -48,6 +49,7 @@ object Screen {
     const val NoteEditor = "note_editor"
     const val Ask = "ask"
     const val Settings = "settings"
+    const val Welcome = "welcome"
 }
 
 private data class TopLevelTab(
@@ -66,7 +68,8 @@ private val tabs = listOf(
 @Composable
 fun SecondBrainNavGraph(
     navController: NavHostController = rememberNavController(),
-    notesViewModel: NotesViewModel = hiltViewModel()
+    notesViewModel: NotesViewModel = hiltViewModel(),
+    showWelcome: Boolean = false
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -107,7 +110,7 @@ fun SecondBrainNavGraph(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.NotesList,
+            startDestination = if (showWelcome) Screen.Welcome else Screen.NotesList,
             // Tabs cross-fade; a note slides in from the right and back out.
             // Compose scales these with the system "animation speed" setting, so they turn off with "Remove animations".
             enterTransition = { fadeIn(tween(220)) },
@@ -129,6 +132,16 @@ fun SecondBrainNavGraph(
                             navController.navigate("${Screen.NoteEditor}?noteId=$noteId&isEdit=$isEdit")
                         } else {
                             navController.navigate("${Screen.NoteEditor}?isEdit=true")
+                        }
+                    }
+                )
+            }
+
+            composable(Screen.Welcome) {
+                WelcomeScreen(
+                    onContinue = {
+                        navController.navigate(Screen.NotesList) {
+                            popUpTo(Screen.Welcome) { inclusive = true }
                         }
                     }
                 )
