@@ -1,6 +1,9 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kaisarnajar.secondbrain.data.local.tagList
+import com.kaisarnajar.secondbrain.ui.components.MarkdownText
 import com.kaisarnajar.secondbrain.ui.components.TagEditor
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 
@@ -154,28 +158,49 @@ fun NoteEditorScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Content Input
-            OutlinedTextField(
-                value = content,
-                onValueChange = { if (isEditing) content = it },
-                readOnly = !isEditing,
-                placeholder = {
-                    Text(
-                        text = if (isEditing) "Start typing your note here..." else "No content",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.outline
+            if (isEditing) {
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    placeholder = {
+                        Text(
+                            text = "Start typing your note here... (Markdown supported)",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        disabledBorderColor = Color.Transparent
                     )
-                },
-                textStyle = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
-                    disabledBorderColor = Color.Transparent
                 )
-            )
+            } else {
+                SelectionContainer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    if (content.isBlank()) {
+                        Text(
+                            "No content",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    } else {
+                        MarkdownText(
+                            markdown = content,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
