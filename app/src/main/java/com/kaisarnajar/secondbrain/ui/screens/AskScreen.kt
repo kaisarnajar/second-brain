@@ -49,6 +49,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -94,6 +97,7 @@ fun AskScreen(
     var input by rememberSaveable { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
     val history by viewModel.history.collectAsState()
+    val suggestions by viewModel.suggestions.collectAsState()
     var showHistory by rememberSaveable { mutableStateOf(false) }
 
     Column(
@@ -129,8 +133,16 @@ fun AskScreen(
                     icon = Icons.AutoMirrored.Outlined.Chat,
                     title = "Ask anything about your notes",
                     message = "Answers come only from what you've written, and point to the notes they used.",
-                    modifier = Modifier.align(Alignment.Center)
-                )
+                    // Scrolls on small screens, where the suggestions may not fit.
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Suggestions(suggestions) { question ->
+                        viewModel.send(question)
+                        keyboard?.hide()
+                    }
+                }
                 else -> Messages(state, onOpenNote)
             }
         }
@@ -235,6 +247,46 @@ private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int,
                             modifier = Modifier.padding(top = Spacing.xs)
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Starter questions; tapping one asks it. */
+@Composable
+private fun Suggestions(questions: List<String>, onAsk: (String) -> Unit) {
+    if (questions.isEmpty()) return
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        modifier = Modifier.padding(top = Spacing.md)
+    ) {
+        Text(
+            "Try asking",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        questions.forEach { question ->
+            Surface(
+                onClick = { onAsk(question) },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)
+                ) {
+                    Icon(
+                        Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(Spacing.md))
+                    Text(question, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

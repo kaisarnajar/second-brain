@@ -8,6 +8,8 @@ import com.kaisarnajar.secondbrain.ask.AskEvent
 import com.kaisarnajar.secondbrain.ask.AskRepository
 import com.kaisarnajar.secondbrain.ask.ChatRepository
 import com.kaisarnajar.secondbrain.ask.Reason
+import com.kaisarnajar.secondbrain.ask.SuggestedQuestions
+import com.kaisarnajar.secondbrain.data.repository.NoteRepository
 import com.kaisarnajar.secondbrain.data.local.ConversationSummary
 import com.kaisarnajar.secondbrain.data.local.SourceCodec
 import com.kaisarnajar.secondbrain.data.local.SourceRef
@@ -54,8 +56,14 @@ data class AskUiState(
 class AskViewModel @Inject constructor(
     private val ask: AskRepository,
     private val chats: ChatRepository,
-    models: ModelManager
+    models: ModelManager,
+    notes: NoteRepository
 ) : ViewModel() {
+
+    /** Starter questions from the user's notes, shown on an empty chat. */
+    val suggestions: StateFlow<List<String>> = notes.getAllNotes()
+        .map { SuggestedQuestions.from(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _state = MutableStateFlow(AskUiState())
     val state: StateFlow<AskUiState> = _state.asStateFlow()
