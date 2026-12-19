@@ -27,12 +27,17 @@ class ImportRepository @Inject constructor(
             NoteEntity(
                 title = parsed.title,
                 content = parsed.content,
+                source = sourceLabel(parsed.fileName, parsed.kind),
                 timestamp = System.currentTimeMillis()
             )
         )
     }
 
-    private companion object {
-        const val TAG = "ImportRepository"
+    companion object {
+        private const val TAG = "ImportRepository"
+
+        /** "trip-notes.pdf · PDF", or just the kind when the name is unknown. */
+        fun sourceLabel(fileName: String, kind: String): String =
+            listOf(fileName, kind).filter { it.isNotBlank() }.joinToString(" · ")
     }
 }

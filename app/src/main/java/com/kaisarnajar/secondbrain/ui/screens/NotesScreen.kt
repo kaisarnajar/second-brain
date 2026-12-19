@@ -79,6 +79,7 @@ import com.kaisarnajar.secondbrain.ui.components.SectionHeader
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.util.DateLabels
 import com.kaisarnajar.secondbrain.util.shareNote
+import com.kaisarnajar.secondbrain.viewmodel.ImportProgress
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 import kotlinx.coroutines.launch
 
@@ -91,7 +92,7 @@ fun NotesScreen(
 ) {
     val notes by viewModel.notes.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
-    val isImporting by viewModel.isImporting.collectAsState()
+    val importProgress by viewModel.importProgress.collectAsState()
     val allTags by viewModel.allTags.collectAsState()
     val selectedTag by viewModel.selectedTag.collectAsState()
 
@@ -100,9 +101,11 @@ fun NotesScreen(
     val gridState = rememberLazyStaggeredGridState()
 
     val filePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.importFile(it) }
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris -> viewModel.importFiles(uris) }
+
+    LaunchedEffect(Unit) {
+        viewModel.importResults.collect { snackbarHostState.showSnackbar(it.message) }
     }
     val openImport = { filePickerLauncher.launch(IMPORT_MIME_TYPES) }
 
@@ -227,7 +230,7 @@ fun NotesScreen(
         }
     }
 
-    if (isImporting) ImportingDialog()
+    importProgress?.let { ImportingDialog(it) }
 }
 
 @Composable
@@ -327,7 +330,7 @@ private fun NoteGridItem(
 }
 
 @Composable
-private fun ImportingDialog() {
+private fun ImportingDialog(progress: ImportProgress) {
     Dialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
@@ -343,7 +346,10 @@ private fun ImportingDialog() {
                 CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
                 Spacer(Modifier.width(Spacing.lg))
                 Column {
-                    Text("Reading your file", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (progress.total == 1) "Reading your file" else "Reading file ${progress.current} of ${progress.total}",
+                        style = MaterialTheme.typography.titleMedium
+                    )
                     Text(
                         "Pulling out the text, on this phone",
                         style = MaterialTheme.typography.bodySmall,

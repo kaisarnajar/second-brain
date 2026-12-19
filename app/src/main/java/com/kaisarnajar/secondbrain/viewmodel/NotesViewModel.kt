@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -29,8 +31,11 @@ class NotesViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _isImporting = MutableStateFlow(false)
-    val isImporting: StateFlow<Boolean> = _isImporting.asStateFlow()
+    private val _importProgress = MutableStateFlow<ImportProgress?>(null)
+    val importProgress: StateFlow<ImportProgress?> = _importProgress.asStateFlow()
+
+    private val _importResults = Channel<ImportResult>(Channel.BUFFERED)
+    val importResults = _importResults.receiveAsFlow()
 
     private val _selectedTag = MutableStateFlow<String?>(null)
     val selectedTag: StateFlow<String?> = _selectedTag.asStateFlow()
@@ -54,15 +59,17 @@ class NotesViewModel @Inject constructor(
         _searchQuery.value = query
     }
 
-    fun importFile(uri: Uri, onResult: ((Boolean) -> Unit)? = null) {
+    /** Imports each file as its own note, then reports how it went through [importResults]. */
+    fun importFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return
         viewModelScope.launch {
-            _isImporting.value = true
-            try {
-                val noteId = importRepository.importUri(uri)
-                onResult?.invoke(noteId != null)
-            } finally {
-                _isImporting.value = false
+            var imported = 0
+            uris.forEachIndexed { index, uri ->
+                _importProgress.value = ImportProgress(current = index + 1, total = uris.size)
+                if (importRepository.importUri(uri) != null) imported++
             }
+            _importProgress.value = null
+            _importResults.send(ImportResult(imported = imported, failed = uris.size - imported))
         }
     }
 
@@ -168,3 +175,14 @@ class NotesViewModel @Inject constructor(
     }
 }
 
+data class ImportProgress(val current: Int, val total: Int)
+
+data class ImportResult(val imported: Int, val failed: Int) {
+    val message: String
+        get() = when {
+            failed == 0 && imported == 1 -> "Imported 1 note"
+            failed == 0 -> "Imported $imported notes"
+            imported == 0 -> if (failed == 1) "Couldn't read that file" else "Couldn't read those $failed files"
+            else -> "Imported $imported, couldn't read $failed"
+        }
+}
