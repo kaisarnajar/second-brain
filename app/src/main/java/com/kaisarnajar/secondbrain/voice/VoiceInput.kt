@@ -23,6 +23,10 @@ class VoiceInput(private val context: Context) {
     private val _listening = MutableStateFlow(false)
     val listening: StateFlow<Boolean> = _listening.asStateFlow()
 
+    /** How loud the voice is right now, from 0 (silence) to 1, while listening. */
+    private val _level = MutableStateFlow(0f)
+    val level: StateFlow<Float> = _level.asStateFlow()
+
     private var recognizer: SpeechRecognizer? = null
 
     /**
@@ -57,7 +61,9 @@ class VoiceInput(private val context: Context) {
 
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) {
+                _level.value = VoiceErrors.level(rmsdB)
+            }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -79,12 +85,14 @@ class VoiceInput(private val context: Context) {
         }
         recognizer = null
         _listening.value = false
+        _level.value = 0f
     }
 
     private fun finish() {
         recognizer?.destroy()
         recognizer = null
         _listening.value = false
+        _level.value = 0f
     }
 
     private fun recognizeIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -135,6 +143,12 @@ object VoiceErrors {
         NETWORK, NETWORK_TIMEOUT, SERVER -> "Voice input isn't available right now."
         else -> "Voice input stopped. Try again."
     }
+
+    /**
+     * The recognizer's loudness (about -2 dB in silence to 10 dB for clear speech) as 0..1,
+     * for the level animation.
+     */
+    fun level(rmsdB: Float): Float = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
 
     /** Puts spoken words after what was already typed. */
     fun join(typed: String, spoken: String): String = when {

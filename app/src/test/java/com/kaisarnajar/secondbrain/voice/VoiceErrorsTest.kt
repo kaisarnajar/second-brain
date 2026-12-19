@@ -36,4 +36,11 @@ class VoiceErrorsTest {
         assertEquals("what did I write about focus", VoiceErrors.join("what did I write ", "about focus"))
         assertEquals("typed", VoiceErrors.join("typed", ""))
     }
+
+    @Test
+    fun levelIsZeroToOne() {
+        assertEquals(0f, VoiceErrors.level(-5f), 0f)
+        assertEquals(0.5f, VoiceErrors.level(4f), 0.001f)
+        assertEquals(1f, VoiceErrors.level(20f), 0f)
+    }
 }

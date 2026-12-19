@@ -54,6 +54,8 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawBehind
+import com.kaisarnajar.secondbrain.ui.theme.Motion
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,6 +129,7 @@ fun AskScreen(
     val context = LocalContext.current
     val voice = remember { VoiceInput(context) }
     val listening by voice.listening.collectAsState()
+    val voiceLevel by voice.level.collectAsState()
     var voiceMessage by remember { mutableStateOf<String?>(null) }
     DisposableEffect(voice) { onDispose { voice.cancel() } }
     val startVoice = {
@@ -213,6 +216,7 @@ fun AskScreen(
                 onStop = viewModel::stop,
                 voiceAvailable = voice.available,
                 listening = listening,
+                voiceLevel = { voiceLevel },
                 onMic = {
                     voiceMessage = null
                     if (hasMicPermission(context)) startVoice() else askMic.launch(Manifest.permission.RECORD_AUDIO)
@@ -472,6 +476,43 @@ private fun PhaseLine(phase: AnswerPhase?, readingNotes: Int) {
     }
 }
 
+/**
+ * The stop button while listening, with rings that grow with the voice, so you can see
+ * it hears you. The level is read only when drawing, so speaking doesn't recompose.
+ */
+@Composable
+private fun ListeningButton(level: () -> Float, onClick: () -> Unit) {
+    val smooth = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow(level).collect {
+            smooth.animateTo(it, androidx.compose.animation.core.tween(Motion.SHORT))
+        }
+    }
+    val ring = MaterialTheme.colorScheme.error
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(56.dp)
+            .drawBehind {
+                val v = smooth.value
+                val base = size.minDimension / 2
+                drawCircle(ring.copy(alpha = 0.16f), radius = base * (1f + 0.45f * v))
+                drawCircle(ring.copy(alpha = 0.10f), radius = base * (1f + 0.9f * v))
+            }
+    ) {
+        FilledIconButton(
+            onClick = onClick,
+            modifier = Modifier.size(56.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError
+            )
+        ) {
+            Icon(Icons.Filled.Mic, contentDescription = "Stop listening")
+        }
+    }
+}
+
 @Composable
 private fun InputBar(
     text: String,
@@ -481,6 +522,7 @@ private fun InputBar(
     onStop: () -> Unit,
     voiceAvailable: Boolean,
     listening: Boolean,
+    voiceLevel: () -> Float,
     onMic: () -> Unit,
     onStopListening: () -> Unit
 ) {
@@ -521,16 +563,7 @@ private fun InputBar(
                 Icon(Icons.Filled.Stop, contentDescription = "Stop answering")
             }
         } else if (listening) {
-            FilledIconButton(
-                onClick = onStopListening,
-                modifier = Modifier.size(56.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
-                )
-            ) {
-                Icon(Icons.Filled.Mic, contentDescription = "Stop listening")
-            }
+            ListeningButton(level = voiceLevel, onClick = onStopListening)
         } else if (text.isBlank() && voiceAvailable) {
             FilledIconButton(
                 onClick = onMic,
