@@ -137,7 +137,14 @@ fun AskScreen(
         voice.start(
             onText = { spoken -> input = VoiceErrors.join(typed, spoken) },
             onError = { voiceMessage = it },
-            language = viewModel.voiceLanguage.value
+            language = viewModel.voiceLanguage.value,
+            onDone = {
+                // With auto-send on, the question goes as soon as you stop speaking.
+                if (viewModel.voiceAutoSend.value && !viewModel.state.value.answering && input.isNotBlank()) {
+                    viewModel.send(input)
+                    input = ""
+                }
+            }
         )
     }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

@@ -72,6 +72,10 @@ class AskViewModel @Inject constructor(
     val voiceLanguage: StateFlow<String> = settings.voiceLanguage
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
+    /** Whether a voice question is sent as soon as you stop speaking. */
+    val voiceAutoSend: StateFlow<Boolean> = settings.voiceAutoSend
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     /** Starter questions from the user's notes, shown on an empty chat. */
     val suggestions: StateFlow<List<String>> = notes.getAllNotes()
         .map { SuggestedQuestions.from(it) }

@@ -27,6 +27,7 @@ class SettingsRepository @Inject constructor(
         val WELCOME_DONE = booleanPreferencesKey("welcome_done")
         val CHAT_MODEL_ID = stringPreferencesKey("chat_model_id")
         val VOICE_LANGUAGE = stringPreferencesKey("voice_language")
+        val VOICE_AUTO_SEND = booleanPreferencesKey("voice_auto_send")
     }
 
     val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { prefs ->
@@ -54,6 +55,13 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setVoiceLanguage(tag: String) {
         context.settingsDataStore.edit { it[Keys.VOICE_LANGUAGE] = tag }
+    }
+
+    /** Send a voice question as soon as you stop speaking, without checking it first. */
+    val voiceAutoSend: Flow<Boolean> = context.settingsDataStore.data.map { it[Keys.VOICE_AUTO_SEND] ?: false }
+
+    suspend fun setVoiceAutoSend(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.VOICE_AUTO_SEND] = enabled }
     }
 
     suspend fun setWallpaperColors(enabled: Boolean) {

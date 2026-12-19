@@ -35,7 +35,13 @@ class VoiceInput(private val context: Context) {
      * Starts listening. [onText] gets the words so far as they come, then the final words.
      * [onError] gets a message to show, or nothing if the user simply stopped.
      */
-    fun start(onText: (String) -> Unit, onError: (String) -> Unit, language: String = "") {
+    fun start(
+        onText: (String) -> Unit,
+        onError: (String) -> Unit,
+        language: String = "",
+        /** Called once with the final words, when listening ends with something heard. */
+        onDone: (String) -> Unit = {}
+    ) {
         if (!available || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         cancel()
         val intent = recognizeIntent(language)
@@ -50,6 +56,7 @@ class VoiceInput(private val context: Context) {
                 val words = bestOf(results)
                 if (words != null) onText(words) else VoiceErrors.message(VoiceErrors.NO_MATCH)?.let(onError)
                 finish()
+                words?.let(onDone)
             }
 
             override fun onError(error: Int) {

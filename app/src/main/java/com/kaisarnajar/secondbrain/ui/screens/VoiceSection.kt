@@ -1,6 +1,5 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,7 +8,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material3.Switch
+import com.kaisarnajar.secondbrain.ui.components.SettingsDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +47,7 @@ fun VoiceSection(viewModel: SettingsViewModel) {
     val voice = remember { VoiceInput(context) }
     if (!voice.available) return
     val language by viewModel.voiceLanguage.collectAsState()
+    val autoSend by viewModel.voiceAutoSend.collectAsState()
     var choosing by remember { mutableStateOf(false) }
 
     SettingsGroup("Voice") {
@@ -53,6 +56,14 @@ fun VoiceSection(viewModel: SettingsViewModel) {
             title = "Language",
             description = if (language.isEmpty()) "Same as the phone" else VoiceLanguages.displayName(language),
             onClick = { choosing = true }
+        )
+        SettingsDivider()
+        SettingsRow(
+            icon = Icons.AutoMirrored.Outlined.Send,
+            title = "Send when I stop speaking",
+            description = "Off: check the words, then tap send",
+            onClick = { viewModel.setVoiceAutoSend(!autoSend) },
+            trailing = { Switch(checked = autoSend, onCheckedChange = viewModel::setVoiceAutoSend) }
         )
     }
 

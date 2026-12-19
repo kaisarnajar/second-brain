@@ -29,6 +29,13 @@ class SettingsViewModel @Inject constructor(
     val voiceLanguage: StateFlow<String> = settings.voiceLanguage
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
+    val voiceAutoSend: StateFlow<Boolean> = settings.voiceAutoSend
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setVoiceAutoSend(enabled: Boolean) {
+        viewModelScope.launch { settings.setVoiceAutoSend(enabled) }
+    }
+
     fun setVoiceLanguage(tag: String) {
         viewModelScope.launch { settings.setVoiceLanguage(tag) }
     }
