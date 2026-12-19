@@ -101,6 +101,11 @@ before more screens are built. Later phases (Ask, Settings, Models) use this des
 
 ## Phase 2 — Model setup (6 commits)
 
+**13b. Update the build toolchain** *(added: LiteRT-LM is built with Kotlin 2.4)*
+- Kotlin 2.0 → 2.3, AGP 8.7 → 8.13, Gradle 8.9 → 8.14, KSP2, Hilt 2.57, Room 2.8, coroutines 1.11.
+- Kotlin 2.3 rather than 2.4 because the last Hilt that runs on AGP 8 can't read Kotlin 2.4 classes.
+- Test: build, unit tests, instrumented tests (migration + DAO), app smoke test on the phone.
+
 **14. Add LiteRT-LM and MediaPipe dependencies**
 - Version catalog entries only, plus `ModelInfo` list (name, file, size, min RAM, URL).
 - Test: build, APK size check.
