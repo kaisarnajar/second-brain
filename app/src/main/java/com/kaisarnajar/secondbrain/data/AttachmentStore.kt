@@ -50,6 +50,12 @@ class AttachmentStore(
             row.copy(id = dao.insert(row))
         }
 
+    /** Copies a file in as an attachment of [noteId], e.g. an original from a backup. */
+    suspend fun addFile(noteId: Long, file: File, fileName: String, mimeType: String): AttachmentEntity? =
+        add(noteId, Uri.fromFile(file), fileName, mimeType)
+
+    suspend fun all(): List<AttachmentEntity> = dao.all()
+
     fun observeForNote(noteId: Long): Flow<List<AttachmentEntity>> = dao.observeForNote(noteId)
 
     fun observeTotalBytes(): Flow<Long> = dao.observeTotalBytes()

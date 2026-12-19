@@ -3,6 +3,7 @@ package com.kaisarnajar.secondbrain.data.backup
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.data.local.NoteTags
 import com.kaisarnajar.secondbrain.data.local.tagList
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.ZipEntry
@@ -24,17 +25,27 @@ import java.util.zip.ZipOutputStream
  * ---
  * The note itself…
  * ```
+ *
+ * When originals are included, a note's files sit in `originals/<note file name>/`,
+ * for example `originals/car-service/bill.pdf` next to `notes/car-service.md`.
  */
 object NoteBackup {
 
     private const val MARKER = "second-brain-backup.txt"
     private const val FOLDER = "notes/"
+    private const val ORIGINALS = "originals/"
     private const val MAX_FILE_BYTES = 5_000_000
 
-    fun write(notes: List<NoteEntity>, out: OutputStream) {
+    /** An original file to put in the backup: its name and where it is now. */
+    data class Original(val name: String, val file: File)
+
+    /** A note read back from a backup, with its originals copied out to temporary files. */
+    data class Restored(val note: NoteEntity, val originals: List<Original>)
+
+    fun write(notes: List<NoteEntity>, out: OutputStream, originals: (NoteEntity) -> List<Original> = { emptyList() }) {
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry(MARKER))
-            zip.write("Second Brain backup, format 1. Notes are in the notes folder as Markdown.\n".toByteArray())
+            zip.write("Second Brain backup, format 2. Notes are in the notes folder as Markdown; originals, if any, in the originals folder.\n".toByteArray())
             zip.closeEntry()
             val used = mutableSetOf<String>()
             notes.forEach { note ->
@@ -44,27 +55,54 @@ object NoteBackup {
                 zip.putNextEntry(ZipEntry(FOLDER + name))
                 zip.write(encode(note).toByteArray())
                 zip.closeEntry()
+                val folder = ORIGINALS + name.removeSuffix(".md") + "/"
+                originals(note).forEach { original ->
+                    zip.putNextEntry(ZipEntry(folder + safeName(original.name)))
+                    original.file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
             }
         }
     }
 
     /** Notes in a backup (without ids). Files that aren't notes are skipped. */
-    fun read(input: InputStream): List<NoteEntity> {
-        val notes = mutableListOf<NoteEntity>()
+    fun read(input: InputStream): List<NoteEntity> = readWithOriginals(input, tempDir = null).map { it.note }
+
+    /**
+     * Notes in a backup with their originals, which are copied into [tempDir] (skipped when
+     * it's null). The caller moves them where they belong and deletes [tempDir].
+     */
+    fun readWithOriginals(input: InputStream, tempDir: File?): List<Restored> {
+        val notes = linkedMapOf<String, NoteEntity>()
+        val originals = mutableMapOf<String, MutableList<Original>>()
         ZipInputStream(input).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 val name = entry.name
-                // Only plain .md files in the notes folder; no paths that climb out.
-                if (!entry.isDirectory && name.startsWith(FOLDER) && name.endsWith(".md") && ".." !in name) {
-                    val bytes = zip.readNBytesCompat(MAX_FILE_BYTES)
-                    decode(String(bytes))?.let { notes += it }
+                // Only plain files in the two folders; no paths that climb out.
+                if (!entry.isDirectory && ".." !in name) {
+                    if (name.startsWith(FOLDER) && name.endsWith(".md")) {
+                        val bytes = zip.readNBytesCompat(MAX_FILE_BYTES)
+                        decode(String(bytes))?.let { notes[name.removePrefix(FOLDER).removeSuffix(".md")] = it }
+                    } else if (tempDir != null && name.startsWith(ORIGINALS)) {
+                        val parts = name.removePrefix(ORIGINALS).split('/')
+                        if (parts.size == 2 && parts[1].isNotEmpty()) {
+                            val dir = File(tempDir, originals.size.toString()).apply { mkdirs() }
+                            val file = File(dir, safeName(parts[1]))
+                            file.outputStream().use { zip.copyTo(it) }
+                            originals.getOrPut(parts[0]) { mutableListOf() } += Original(parts[1], file)
+                        }
+                    }
                 }
                 zip.closeEntry()
             }
         }
-        return notes
+        return notes.map { (base, note) -> Restored(note, originals[base].orEmpty()) }
     }
+
+    /** Keeps letters, digits, dots, dashes and underscores. */
+    private fun safeName(name: String): String =
+        name.replace(Regex("[^\\p{L}\\p{N}._-]+"), "_").trim('.', '_').take(120).ifEmpty { "file" }
 
     fun encode(note: NoteEntity): String = buildString {
         append("---\n")

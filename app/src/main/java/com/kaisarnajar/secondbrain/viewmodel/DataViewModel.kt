@@ -4,7 +4,12 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kaisarnajar.secondbrain.data.AttachmentStore
 import com.kaisarnajar.secondbrain.data.backup.NoteBackup
+import com.kaisarnajar.secondbrain.data.repository.ImportRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import java.io.File
 import com.kaisarnajar.secondbrain.data.local.NoteDao
 import com.kaisarnajar.secondbrain.data.DataEraser
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,8 +32,13 @@ import javax.inject.Inject
 class DataViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val notes: NoteDao,
-    private val eraser: DataEraser
+    private val eraser: DataEraser,
+    private val attachments: AttachmentStore
 ) : ViewModel() {
+
+    /** Space the originals kept with notes take, to show when choosing what to back up. */
+    val originalsBytes: StateFlow<Long> = attachments.observeTotalBytes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
     val modelBytes: Long get() = eraser.modelBytes()
 
@@ -47,25 +57,48 @@ class DataViewModel @Inject constructor(
     fun suggestedBackupName(): String =
         "second-brain-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".zip"
 
-    fun backUp(uri: Uri) = run {
+    /** Writes every note to [uri]; with [withOriginals], the files kept with them too. */
+    fun backUp(uri: Uri, withOriginals: Boolean) = run {
         val all = notes.allNotesOnce()
+        val byNote = if (withOriginals) attachments.all().groupBy { it.noteId } else emptyMap()
         withContext(Dispatchers.IO) {
-            context.contentResolver.openOutputStream(uri, "wt")!!.use { NoteBackup.write(all, it) }
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { out ->
+                NoteBackup.write(all, out) { note ->
+                    byNote[note.id].orEmpty().map { NoteBackup.Original(it.fileName, attachments.fileOf(it)) }
+                        .filter { it.file.exists() }
+                }
+            }
         }
-        if (all.size == 1) "Backed up 1 note" else "Backed up ${all.size} notes"
+        val files = byNote.values.sumOf { it.size }
+        buildString {
+            append(if (all.size == 1) "Backed up 1 note" else "Backed up ${all.size} notes")
+            if (files > 0) append(if (files == 1) " and 1 original" else " and $files originals")
+        }
     }
 
     /** Adds the backup's notes; notes already here (same title and text) are skipped. */
     fun restore(uri: Uri) = run {
-        val found = withContext(Dispatchers.IO) {
-            context.contentResolver.openInputStream(uri)!!.use { NoteBackup.read(it) }
+        val temp = File(context.cacheDir, "restore").apply { deleteRecursively(); mkdirs() }
+        try {
+            restoreFrom(uri, temp)
+        } finally {
+            withContext(Dispatchers.IO) { temp.deleteRecursively() }
         }
-        if (found.isEmpty()) return@run "No notes found in that file"
+    }
+
+    private suspend fun restoreFrom(uri: Uri, temp: File): String {
+        val found = withContext(Dispatchers.IO) {
+            context.contentResolver.openInputStream(uri)!!.use { NoteBackup.readWithOriginals(it, temp) }
+        }
+        if (found.isEmpty()) return "No notes found in that file"
         val existing = notes.allNotesOnce().map { it.title to it.content }.toSet()
-        val fresh = found.filter { (it.title to it.content) !in existing }
-        fresh.forEach { notes.insertNote(it) }
+        val fresh = found.filter { (it.note.title to it.note.content) !in existing }
+        fresh.forEach { restored ->
+            val id = notes.insertNote(restored.note)
+            restored.originals.forEach { attachments.addFile(id, it.file, it.name, ImportRepository.mimeFor(it.name)) }
+        }
         val skipped = found.size - fresh.size
-        buildString {
+        return buildString {
             append(if (fresh.size == 1) "Restored 1 note" else "Restored ${fresh.size} notes")
             if (skipped > 0) append(" · $skipped already here")
         }

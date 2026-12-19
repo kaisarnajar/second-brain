@@ -56,13 +56,17 @@ class DataViewModelTest {
         override suspend fun embedQuery(query: String) = FloatArray(0)
     }
 
+    /** Each database gets its own stand-in files folder. */
+    private fun store(db: AppDatabase) = AttachmentStore(context, db.attachmentDao(), File(filesDir, if (db === source) "source" else "target"))
+
     private fun viewModel(db: AppDatabase) = DataViewModel(
         context,
         db.noteDao(),
         DataEraser(
             db.noteDao(), db.chunkDao(), db.conversationDao(), ModelManager(modelsDir, AndroidDeviceInfo(context)), NoLlm, NoEmbedder,
-            AttachmentStore(context, db.attachmentDao(), filesDir)
-        )
+            store(db)
+        ),
+        store(db)
     )
 
     @After
@@ -77,19 +81,24 @@ class DataViewModelTest {
     @Test
     fun backUpThenRestoreSkipsDuplicates() = runBlocking<Unit> {
         source.noteDao().insertNote(NoteEntity(title = "Car", content = "Brakes 4,200", tags = ",car,"))
-        source.noteDao().insertNote(NoteEntity(title = "Cake", content = "Flour", pinned = true))
+        val cake = source.noteDao().insertNote(NoteEntity(title = "Cake", content = "Flour", pinned = true))
+        val photo = File(filesDir, "cake.jpg").apply { parentFile!!.mkdirs(); writeBytes(byteArrayOf(7, 7)) }
+        store(source).addFile(cake, photo, "cake.jpg", "image/jpeg")
         target.noteDao().insertNote(NoteEntity(title = "Car", content = "Brakes 4,200"))
         val uri = Uri.fromFile(file)
 
         val backup = withContext(Dispatchers.Main) { viewModel(source) }
-        withContext(Dispatchers.Main) { backup.backUp(uri) }
-        assertEquals("Backed up 2 notes", backup.messages.first())
+        withContext(Dispatchers.Main) { backup.backUp(uri, withOriginals = true) }
+        assertEquals("Backed up 2 notes and 1 original", backup.messages.first())
 
         val restore = withContext(Dispatchers.Main) { viewModel(target) }
         withContext(Dispatchers.Main) { restore.restore(uri) }
         assertEquals("Restored 1 note · 1 already here", restore.messages.first())
         val titles = target.noteDao().allNotesOnce().map { it.title to it.pinned }.toSet()
         assertEquals(setOf("Car" to false, "Cake" to true), titles)
+        val restoredPhoto = store(target).all().single()
+        assertEquals("cake.jpg", restoredPhoto.fileName)
+        assertEquals(listOf<Byte>(7, 7), store(target).fileOf(restoredPhoto).readBytes().toList())
     }
 
     @Test
