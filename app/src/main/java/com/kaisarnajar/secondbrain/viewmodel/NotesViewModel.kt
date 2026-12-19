@@ -47,13 +47,48 @@ class NotesViewModel @Inject constructor(
     private val retriever: Retriever,
     private val noteAi: NoteAi,
     models: ModelManager,
-    private val attachmentStore: AttachmentStore
+    private val attachmentStore: AttachmentStore,
+    settings: com.kaisarnajar.secondbrain.data.settings.SettingsRepository
 ) : ViewModel() {
+
+    /** The language voice notes are heard in; empty follows the phone. */
+    val voiceLanguage: StateFlow<String> = settings.voiceLanguage
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     /** The original files kept with [noteId]. */
     fun attachments(noteId: Long): Flow<List<AttachmentEntity>> = attachmentStore.observeForNote(noteId)
 
     fun fileOf(attachment: AttachmentEntity): java.io.File = attachmentStore.fileOf(attachment)
+
+    /**
+     * Saves a voice note: the words as the note, the recording ([pcm], deleted after) kept
+     * with it as a small .m4a. Gives the new note's id.
+     */
+    suspend fun saveVoiceNote(text: String, pcm: java.io.File, recordedAt: Long): Long {
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(java.util.Date(recordedAt))
+        val id = repository.insertNote(
+            NoteEntity(
+                title = com.kaisarnajar.secondbrain.voice.VoiceNotes.title(text, recordedAt),
+                content = text.ifBlank { "_No words were heard. The recording is kept with this note._" },
+                source = "Voice note",
+                timestamp = System.currentTimeMillis(),
+                createdAt = recordedAt
+            )
+        )
+        val m4a = java.io.File(pcm.parentFile, "voice-note-$stamp.m4a")
+        try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.kaisarnajar.secondbrain.voice.AudioEncoder.pcmToM4a(pcm, m4a)
+            }
+            attachmentStore.addFile(id, m4a, m4a.name, "audio/mp4")
+        } catch (e: Exception) {
+            android.util.Log.w("NotesViewModel", "Couldn't keep the recording", e)
+        } finally {
+            pcm.delete()
+            m4a.delete()
+        }
+        return id
+    }
 
 
     /** True when a chat model is on the phone, so AI actions can be offered. */

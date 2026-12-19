@@ -1,5 +1,11 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import com.kaisarnajar.secondbrain.voice.VoiceInput
+import androidx.core.content.ContextCompat
+import androidx.compose.material.icons.outlined.Mic
+import android.os.Build
+import android.content.pm.PackageManager
+import android.Manifest
 import com.kaisarnajar.secondbrain.util.docs.OfficeKind
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -120,6 +126,34 @@ fun NotesScreen(
     }
     val openImport = { filePickerLauncher.launch(IMPORT_MIME_TYPES) }
 
+    // Voice notes need the on-device recognizer that can take recorded sound (Android 13+).
+    val context = LocalContext.current
+    val voiceNotesAvailable = remember {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && VoiceInput.isOnDeviceAvailable(context)
+    }
+    var recording by remember { mutableStateOf(false) }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) recording = true
+        else scope.launch { snackbarHostState.showSnackbar("Voice notes need the microphone permission.") }
+    }
+    val openVoiceNote: (() -> Unit)? = if (!voiceNotesAvailable) null else {
+        {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            if (granted) recording = true else askMic.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    if (recording && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    ) {
+        VoiceNoteSheet(
+            language = viewModel.voiceLanguage.value,
+            onSave = viewModel::saveVoiceNote,
+            onSaved = { id -> recording = false; onNavigateToEditor(id, false) },
+            onDismiss = { recording = false }
+        )
+    }
+
     val deleteWithUndo: (NoteEntity) -> Unit = { note ->
         viewModel.deleteNote(note.id)
         scope.launch {
@@ -147,7 +181,7 @@ fun NotesScreen(
     ) { innerPadding ->
         if (notes.isEmpty() && !isFiltering) {
             Column(Modifier.fillMaxSize().padding(innerPadding)) {
-                HomeHeader(onImport = openImport, onAddSamples = viewModel::addMockData)
+                HomeHeader(onImport = openImport, onAddSamples = viewModel::addMockData, onVoiceNote = openVoiceNote)
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(
                         icon = Icons.AutoMirrored.Outlined.NoteAdd,
@@ -184,6 +218,7 @@ fun NotesScreen(
                     HomeHeader(
                         onImport = openImport,
                         onAddSamples = viewModel::addMockData,
+                        onVoiceNote = openVoiceNote,
                         startPadding = 0.dp
                     )
                     SearchField(
@@ -302,6 +337,7 @@ private fun minutes(pages: Int): String {
 private fun HomeHeader(
     onImport: () -> Unit,
     onAddSamples: () -> Unit,
+    onVoiceNote: (() -> Unit)?,
     startPadding: androidx.compose.ui.unit.Dp = Spacing.screen
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -310,6 +346,11 @@ private fun HomeHeader(
         eyebrow = remember { DateLabels.greeting() },
         startPadding = startPadding
     ) {
+        onVoiceNote?.let {
+            IconButton(onClick = it) {
+                Icon(Icons.Outlined.Mic, contentDescription = "Record a voice note")
+            }
+        }
         IconButton(onClick = onImport) {
             Icon(Icons.Outlined.FileOpen, contentDescription = "Import a file")
         }
