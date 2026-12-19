@@ -149,11 +149,11 @@ class NotesViewModel @Inject constructor(
         )
     }
 
-    /** Notes closest in meaning to [noteId], best first; empty without the search model. */
-    suspend fun relatedNotes(noteId: Long): List<NoteEntity> {
+    /** Notes closest in meaning to [noteId] with how close each is, best first; empty without the search model. */
+    suspend fun relatedNotes(noteId: Long): List<Pair<NoteEntity, Float>> {
         if (!retriever.isAvailable()) return emptyList()
         val matches = runCatching { retriever.related(noteId) }.getOrDefault(emptyList())
-        return matches.mapNotNull { repository.getNoteById(it.noteId) }
+        return matches.mapNotNull { match -> repository.getNoteById(match.noteId)?.let { it to match.score } }
     }
 
     fun onTagSelected(tag: String?) {

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.unit.em
+import com.kaisarnajar.secondbrain.ui.theme.Mono
 import com.kaisarnajar.secondbrain.util.Citations
 import androidx.compose.ui.unit.dp
 import com.kaisarnajar.secondbrain.util.Markdown
@@ -49,7 +50,9 @@ fun MarkdownText(
     markdown: String,
     modifier: Modifier = Modifier,
     citable: Set<Int> = emptySet(),
-    onCitation: ((Int) -> Unit)? = null
+    onCitation: ((Int) -> Unit)? = null,
+    /** Style of paragraphs and list items; headings and code follow from it. */
+    bodyStyle: TextStyle = MaterialTheme.typography.bodyLarge
 ) {
     val blocks = remember(markdown) { Markdown.parse(markdown) }
     val colors = MaterialTheme.colorScheme
@@ -65,22 +68,22 @@ fun MarkdownText(
                     style = when (block.level) {
                         1 -> typography.headlineSmall
                         2 -> typography.titleLarge
-                        else -> typography.titleMedium
-                    }.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.padding(top = 4.dp)
+                        else -> typography.titleLarge.copy(fontSize = bodyStyle.fontSize * 1.05f)
+                    }.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.padding(top = 6.dp)
                 )
                 is Markdown.Block.Paragraph -> Text(
                     text = inline(block.text, colors.primary, codeBackground, cites),
-                    style = typography.bodyLarge
+                    style = bodyStyle
                 )
                 is Markdown.Block.ListItem -> Row {
                     Text(
                         block.marker,
-                        style = typography.bodyLarge,
+                        style = bodyStyle,
                         color = colors.primary,
                         modifier = Modifier.widthIn(min = 24.dp)
                     )
-                    Text(text = inline(block.text, colors.primary, codeBackground, cites), style = typography.bodyLarge)
+                    Text(text = inline(block.text, colors.primary, codeBackground, cites), style = bodyStyle)
                 }
                 is Markdown.Block.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
                     Box(
@@ -91,14 +94,14 @@ fun MarkdownText(
                     )
                     Text(
                         text = inline(block.text, colors.primary, codeBackground, cites),
-                        style = typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
+                        style = bodyStyle.copy(fontStyle = FontStyle.Italic),
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(start = 12.dp)
                     )
                 }
                 is Markdown.Block.Code -> Text(
                     text = block.code,
-                    style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = typography.bodyMedium.fontSize),
+                    style = TextStyle(fontFamily = Mono, fontSize = typography.bodyMedium.fontSize, lineHeight = typography.bodyMedium.lineHeight),
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(codeBackground, RoundedCornerShape(8.dp))
@@ -124,7 +127,7 @@ private fun inline(
             val style = SpanStyle(
                 fontWeight = if (part.bold) FontWeight.Bold else null,
                 fontStyle = if (part.italic) FontStyle.Italic else null,
-                fontFamily = if (part.code) FontFamily.Monospace else null,
+                fontFamily = if (part.code) Mono else null,
                 background = if (part.code) codeBackground else Color.Unspecified
             )
             if (part.url != null) {

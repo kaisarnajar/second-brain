@@ -59,6 +59,18 @@ import kotlinx.coroutines.flow.Flow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.outlined.AutoAwesome
 import com.kaisarnajar.secondbrain.ui.components.SectionHeader
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.unit.sp
+import com.kaisarnajar.secondbrain.ui.components.AiLabel
+import com.kaisarnajar.secondbrain.ui.components.RowDivider
+import com.kaisarnajar.secondbrain.ui.components.isDarkTheme
+import com.kaisarnajar.secondbrain.ui.theme.AppType
+import com.kaisarnajar.secondbrain.ui.theme.pressScale
 import com.kaisarnajar.secondbrain.util.Markdown
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -135,7 +147,7 @@ fun NoteEditorScreen(
     }
     LaunchedEffect(noteId) { reload() }
 
-    var related by remember { mutableStateOf(emptyList<NoteEntity>()) }
+    var related by remember { mutableStateOf(emptyList<Pair<NoteEntity, Float>>()) }
     LaunchedEffect(noteId, note?.timestamp) {
         if (!isNewNote) related = viewModel.relatedNotes(noteId!!)
     }
@@ -192,21 +204,6 @@ fun NoteEditorScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         },
-        bottomBar = {
-            if (!isEditing && note != null) {
-                ReadingBar(
-                    pinned = note!!.pinned,
-                    onTogglePin = {
-                        viewModel.togglePinned(note!!)
-                        note = note!!.copy(pinned = !note!!.pinned)
-                    },
-                    onShare = { shareNote(context, note!!) },
-                    onDelete = { confirmDelete = true },
-                    onEdit = { isEditing = true },
-                    onSummarize = if (aiAvailable && note!!.content.isNotBlank()) ({ summarizing = true }) else null
-                )
-            }
-        },
     ) { innerPadding ->
         if (isEditing) {
             EditorBody(
@@ -221,8 +218,22 @@ fun NoteEditorScreen(
                 content = content,
                 onContentChange = { content = it }
             )
-        } else {
-            note?.let { ReadingBody(it, related, onOpenNote, Modifier.padding(innerPadding)) }
+        } else note?.let { current ->
+            Box(Modifier.fillMaxSize()) {
+                ReadingBody(current, related, onOpenNote, Modifier.padding(innerPadding))
+                ReadingBar(
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+                    pinned = note!!.pinned,
+                    onTogglePin = {
+                        viewModel.togglePinned(note!!)
+                        note = note!!.copy(pinned = !note!!.pinned)
+                    },
+                    onShare = { shareNote(context, note!!) },
+                    onDelete = { confirmDelete = true },
+                    onEdit = { isEditing = true },
+                    onSummarize = if (aiAvailable && note!!.content.isNotBlank()) ({ summarizing = true }) else null
+                )
+            }
         }
     }
 
@@ -271,7 +282,7 @@ fun NoteEditorScreen(
 @Composable
 private fun ReadingBody(
     note: NoteEntity,
-    related: List<NoteEntity>,
+    related: List<Pair<NoteEntity, Float>>,
     onOpenNote: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -280,46 +291,28 @@ private fun ReadingBody(
             Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.screen)
-                .padding(bottom = 120.dp)
+                .padding(top = Spacing.sm, bottom = 128.dp)
         ) {
+            val edited = remember(note.timestamp) { DateLabels.relative(note.timestamp) }
+            AiLabel(listOf("Edited $edited", note.source).filter { it.isNotBlank() }.joinToString("  ·  "))
+            Spacer(Modifier.height(Spacing.md))
             Text(
                 note.title.ifBlank { "Untitled" },
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.displaySmall.copy(hyphens = Hyphens.Auto),
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(Modifier.height(Spacing.sm))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Edited " + remember(note.timestamp) { DateLabels.relative(note.timestamp) }.replaceFirstChar { it.lowercase() },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (note.source.isNotBlank()) {
-                    Text("  ·  ", color = MaterialTheme.colorScheme.outline)
-                    Icon(
-                        Icons.Outlined.AttachFile,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(note.source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
-                }
-            }
             val tags = note.tagList
             if (tags.isNotEmpty()) {
-                Spacer(Modifier.height(Spacing.md))
+                Spacer(Modifier.height(Spacing.lg))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     tags.forEach { TagChip(it) }
                 }
             }
-            HorizontalDivider(
-                Modifier.padding(vertical = Spacing.lg),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
+            RowDivider(Modifier.padding(vertical = Spacing.xl))
             if (note.content.isBlank()) {
-                Text("This note is empty.", color = MaterialTheme.colorScheme.outline)
+                Text("This note is empty.", style = AppType.reading, color = MaterialTheme.colorScheme.outline)
             } else {
-                MarkdownText(note.content)
+                MarkdownText(note.content, bodyStyle = AppType.reading)
             }
             if (related.isNotEmpty()) {
                 RelatedNotes(related, onOpenNote)
@@ -328,46 +321,55 @@ private fun ReadingBody(
     }
 }
 
-/** Notes about similar things, found by meaning. Tapping one opens it. */
+/** Notes about similar things, found by meaning, with how close each is. Tapping one opens it. */
 @Composable
-private fun RelatedNotes(notes: List<NoteEntity>, onOpen: (Long) -> Unit) {
-    Column(Modifier.padding(top = Spacing.xxl)) {
-        SectionHeader("Related notes", icon = Icons.Outlined.AutoAwesome)
-        Spacer(Modifier.height(Spacing.sm))
-        notes.forEach { other ->
-            Surface(
-                onClick = { onOpen(other.id) },
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier
+private fun RelatedNotes(notes: List<Pair<NoteEntity, Float>>, onOpen: (Long) -> Unit) {
+    Column(Modifier.padding(top = 48.dp)) {
+        SectionHeader("Related notes", icon = Icons.Outlined.AutoAwesome, count = notes.size)
+        notes.forEach { (other, score) ->
+            Column(
+                Modifier
                     .fillMaxWidth()
-                    .padding(bottom = Spacing.sm)
+                    .clickable(onClickLabel = "Open note") { onOpen(other.id) }
             ) {
-                Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
-                    Text(
-                        other.title.ifBlank { "Untitled" },
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val preview = remember(other.content) { Markdown.toPlainText(other.content).replace('\n', ' ') }
-                    if (preview.isNotBlank()) {
+                Row(
+                    Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.md),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            preview,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                            other.title.ifBlank { "Untitled" },
+                            style = AppType.listTitle.copy(fontSize = 18.sp),
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val preview = remember(other.content) { Markdown.toPlainText(other.content).replace('\n', ' ') }
+                        if (preview.isNotBlank()) {
+                            Text(
+                                preview,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
+                    AiLabel(
+                        "%.2f".format(score),
+                        Modifier.padding(start = Spacing.md, top = 4.dp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
+                RowDivider()
             }
         }
     }
 }
 
+/** Floating bar over the note: quiet actions in a pill, and Edit beside it. */
 @Composable
 private fun ReadingBar(
+    modifier: Modifier = Modifier,
     pinned: Boolean,
     onTogglePin: () -> Unit,
     onShare: () -> Unit,
@@ -375,36 +377,49 @@ private fun ReadingBar(
     onEdit: () -> Unit,
     onSummarize: (() -> Unit)?
 ) {
-    BottomAppBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onEdit,
-                icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                text = { Text("Edit") },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
-                modifier = Modifier.semantics { contentDescription = "Edit note" }
-            )
-        },
-        actions = {
-        IconButton(onClick = onTogglePin) {
-            Icon(
-                if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                contentDescription = if (pinned) "Unpin" else "Pin",
-                tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        IconButton(onClick = onShare) { Icon(Icons.Outlined.Share, contentDescription = "Share") }
-        IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = "Delete") }
-        if (onSummarize != null) {
-            IconButton(onClick = onSummarize) {
-                Icon(Icons.Outlined.AutoAwesome, contentDescription = "Summarize", tint = MaterialTheme.colorScheme.primary)
+    val dark = isDarkTheme()
+    val barColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.inverseSurface
+    val onBar = if (dark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.inverseOnSurface
+    Row(modifier.padding(bottom = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+        Surface(color = barColor, contentColor = onBar, shape = CircleShape, shadowElevation = 10.dp) {
+            Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                IconButton(onClick = onTogglePin) {
+                    Icon(
+                        if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = if (pinned) "Unpin" else "Pin",
+                        tint = if (pinned) MaterialTheme.colorScheme.inversePrimary.takeUnless { dark } ?: MaterialTheme.colorScheme.primary else onBar
+                    )
+                }
+                IconButton(onClick = onShare) { Icon(Icons.Outlined.Share, contentDescription = "Share") }
+                IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = "Delete") }
+                if (onSummarize != null) {
+                    IconButton(onClick = onSummarize) {
+                        Icon(Icons.Outlined.AutoAwesome, contentDescription = "Summarize")
+                    }
+                }
             }
         }
+        Spacer(Modifier.width(Spacing.md))
+        val interaction = remember { MutableInteractionSource() }
+        Surface(
+            onClick = onEdit,
+            interactionSource = interaction,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shadowElevation = 10.dp,
+            modifier = Modifier
+                .height(56.dp)
+                .pressScale(interaction)
+                .semantics { contentDescription = "Edit note" }
+        ) {
+            Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(Spacing.sm))
+                Text("Edit", style = MaterialTheme.typography.labelLarge)
+            }
         }
-    )
+    }
 }
 
 @Composable
@@ -433,8 +448,8 @@ private fun EditorBody(
             TextField(
                 value = title,
                 onValueChange = onTitleChange,
-                placeholder = { Text("Title", style = MaterialTheme.typography.headlineMedium) },
-                textStyle = MaterialTheme.typography.headlineMedium,
+                placeholder = { Text("Title", style = MaterialTheme.typography.headlineLarge) },
+                textStyle = MaterialTheme.typography.headlineLarge,
                 colors = plain,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -448,9 +463,9 @@ private fun EditorBody(
                 value = content,
                 onValueChange = onContentChange,
                 placeholder = {
-                    Text("Start writing… Markdown works: # heading, - list, **bold**", style = MaterialTheme.typography.bodyLarge)
+                    Text("Start writing… Markdown works: # heading, - list, **bold**", style = AppType.reading)
                 },
-                textStyle = MaterialTheme.typography.bodyLarge,
+                textStyle = AppType.reading,
                 colors = plain,
                 modifier = Modifier.fillMaxWidth()
             )
