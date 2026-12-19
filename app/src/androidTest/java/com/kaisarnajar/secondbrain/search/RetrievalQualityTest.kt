@@ -26,7 +26,7 @@ class RetrievalQualityTest {
 
     @After
     fun tearDown() {
-        embedder.release()
+        runBlocking { embedder.release() }
         db.close()
     }
 

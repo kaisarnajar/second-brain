@@ -16,7 +16,7 @@ interface Embedder {
     suspend fun embedQuery(query: String): FloatArray
 
     /** Frees the model's memory; it loads again on next use. */
-    fun release() {}
+    suspend fun release() {}
 }
 
 /** EmbeddingGemma's input formats: documents and queries get different prefixes. */

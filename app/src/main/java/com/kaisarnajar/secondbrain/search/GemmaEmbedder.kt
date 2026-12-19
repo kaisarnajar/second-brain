@@ -10,7 +10,12 @@ import com.google.ai.edge.litertlm.InputData
 import com.kaisarnajar.secondbrain.ai.ModelCatalog
 import com.kaisarnajar.secondbrain.ai.ModelManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -29,6 +34,8 @@ class GemmaEmbedder @Inject constructor(
 
     private val lock = Mutex()
     private var engine: EmbeddingEngine? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var idleUnload: Job? = null
 
     override fun isAvailable(): Boolean = models.isInstalled(model)
 
@@ -44,6 +51,15 @@ class GemmaEmbedder @Inject constructor(
                 EmbeddingOptions(normalize = true, outputSize = DIMENSIONS)
             )
             response.embedding
+        }.also { unloadWhenIdle() }
+    }
+
+    /** The model takes ~300 MB: let it go a minute after the last search. */
+    private fun unloadWhenIdle() {
+        idleUnload?.cancel()
+        idleUnload = scope.launch {
+            delay(IDLE_UNLOAD_MS)
+            release()
         }
     }
 
@@ -66,9 +82,11 @@ class GemmaEmbedder @Inject constructor(
         return created
     }
 
-    override fun release() {
-        engine?.close()
-        engine = null
+    override suspend fun release() {
+        lock.withLock {
+            engine?.close()
+            engine = null
+        }
     }
 
     companion object {
@@ -77,5 +95,6 @@ class GemmaEmbedder @Inject constructor(
         const val DIMENSIONS = 256
         /** Sections are ~300 tokens; 512 leaves room for the title and prefix. */
         const val MAX_TOKENS = 512
+        private const val IDLE_UNLOAD_MS = 60_000L
     }
 }

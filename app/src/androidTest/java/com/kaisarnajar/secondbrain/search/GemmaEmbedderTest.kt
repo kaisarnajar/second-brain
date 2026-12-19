@@ -23,7 +23,7 @@ class GemmaEmbedderTest {
     private val embedder = GemmaEmbedder(context, ModelManager(File(context.filesDir, "models"), AndroidDeviceInfo(context)))
 
     @After
-    fun tearDown() = embedder.release()
+    fun tearDown() = runBlocking { embedder.release() }
 
     private fun dot(a: FloatArray, b: FloatArray) = a.indices.sumOf { (a[it] * b[it]).toDouble() }
 
