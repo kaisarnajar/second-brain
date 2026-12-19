@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.kaisarnajar.secondbrain.data.local.ALL_MIGRATIONS
 import com.kaisarnajar.secondbrain.data.local.AppDatabase
 import com.kaisarnajar.secondbrain.data.local.ChunkDao
+import com.kaisarnajar.secondbrain.data.local.ConversationDao
 import com.kaisarnajar.secondbrain.data.local.NoteDao
 import dagger.Module
 import dagger.Provides
@@ -40,4 +41,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideChunkDao(database: AppDatabase): ChunkDao = database.chunkDao()
+
+    @Provides
+    @Singleton
+    fun provideConversationDao(database: AppDatabase): ConversationDao = database.conversationDao()
 }
