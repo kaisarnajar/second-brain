@@ -3,6 +3,7 @@ package com.kaisarnajar.secondbrain.data.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -22,10 +23,17 @@ class SettingsRepository @Inject constructor(
 ) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
     }
 
     val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { prefs ->
         prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM
+    }
+
+    val wallpaperColors: Flow<Boolean> = context.settingsDataStore.data.map { it[Keys.WALLPAPER_COLORS] ?: false }
+
+    suspend fun setWallpaperColors(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.WALLPAPER_COLORS] = enabled }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {

@@ -19,6 +19,13 @@ class SettingsViewModel @Inject constructor(
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
 
+    val wallpaperColors: StateFlow<Boolean> = settings.wallpaperColors
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setWallpaperColors(enabled: Boolean) {
+        viewModelScope.launch { settings.setWallpaperColors(enabled) }
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
     }

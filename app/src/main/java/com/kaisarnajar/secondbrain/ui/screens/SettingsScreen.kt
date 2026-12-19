@@ -1,5 +1,6 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,7 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -27,6 +30,7 @@ import com.kaisarnajar.secondbrain.viewmodel.SettingsViewModel
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val themeMode by viewModel.themeMode.collectAsState()
+    val wallpaperColors by viewModel.wallpaperColors.collectAsState()
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Settings") }) }
@@ -53,6 +57,16 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                         shape = SegmentedButtonDefaults.itemShape(index, options.size)
                     ) { Text(label) }
                 }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ListItem(
+                    headlineContent = { Text("Wallpaper colors") },
+                    supportingContent = { Text("Use colors from your wallpaper instead of the Second Brain palette") },
+                    trailingContent = {
+                        Switch(checked = wallpaperColors, onCheckedChange = viewModel::setWallpaperColors)
+                    },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
         }
     }

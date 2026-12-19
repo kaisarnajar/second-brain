@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val themeMode by settings.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
+            val wallpaperColors by settings.wallpaperColors.collectAsState(initial = false)
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
-            SecondBrainTheme(darkTheme = darkTheme) {
+            SecondBrainTheme(darkTheme = darkTheme, dynamicColor = wallpaperColors) {
                 SecondBrainNavGraph()
             }
         }
