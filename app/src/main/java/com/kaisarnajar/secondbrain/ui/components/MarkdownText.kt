@@ -154,8 +154,9 @@ private fun inline(
 private fun AnnotatedString.Builder.appendCitation(cite: Citations.Segment.Cite, style: CitationStyle) {
     val known = cite.numbers.filter { it in style.citable }
     if (known.isEmpty()) return // The model cited a note it wasn't given: leave it out.
-    // A hair space: barely visible, but keeps "1,850" and citation "1" from reading as "1,8501".
-    append("\u200A")
+    // A narrow no-break space: keeps "1,850" and citation "1" from reading as "1,8501",
+    // and keeps the citation on the same line as the word before it.
+    append("\u202F")
     val mark = SpanStyle(
         color = style.color,
         fontWeight = FontWeight.Bold,
