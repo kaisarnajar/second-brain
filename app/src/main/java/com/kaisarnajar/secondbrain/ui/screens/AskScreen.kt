@@ -1,6 +1,18 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.kaisarnajar.secondbrain.voice.VoiceErrors
+import com.kaisarnajar.secondbrain.voice.VoiceInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,6 +112,23 @@ fun AskScreen(
     val suggestions by viewModel.suggestions.collectAsState()
     var showHistory by rememberSaveable { mutableStateOf(false) }
 
+    // Voice questions: words appear in the box as you speak; you check them, then send.
+    val context = LocalContext.current
+    val voice = remember { VoiceInput(context) }
+    val listening by voice.listening.collectAsState()
+    var voiceMessage by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(voice) { onDispose { voice.cancel() } }
+    val startVoice = {
+        val typed = input
+        voice.start(
+            onText = { spoken -> input = VoiceErrors.join(typed, spoken) },
+            onError = { voiceMessage = it }
+        )
+    }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startVoice() else voiceMessage = "Voice input needs the microphone permission."
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -158,16 +187,25 @@ fun AskScreen(
         }
 
         if (modelReady) {
+            voiceMessage?.let { VoiceMessage(it) }
             InputBar(
                 text = input,
-                onTextChange = { input = it },
+                onTextChange = { input = it; voiceMessage = null },
                 answering = state.answering,
                 onSend = {
+                    voice.cancel()
                     viewModel.send(input)
                     input = ""
                     keyboard?.hide()
                 },
-                onStop = viewModel::stop
+                onStop = viewModel::stop,
+                voiceAvailable = voice.available,
+                listening = listening,
+                onMic = {
+                    voiceMessage = null
+                    if (hasMicPermission(context)) startVoice() else askMic.launch(Manifest.permission.RECORD_AUDIO)
+                },
+                onStopListening = voice::stop
             )
         }
     }
@@ -420,7 +458,11 @@ private fun InputBar(
     onTextChange: (String) -> Unit,
     answering: Boolean,
     onSend: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    voiceAvailable: Boolean,
+    listening: Boolean,
+    onMic: () -> Unit,
+    onStopListening: () -> Unit
 ) {
     Row(
         verticalAlignment = Alignment.Bottom,
@@ -431,7 +473,7 @@ private fun InputBar(
         TextField(
             value = text,
             onValueChange = onTextChange,
-            placeholder = { Text("Ask about your notes") },
+            placeholder = { Text(if (listening) "Listening…" else "Ask about your notes") },
             maxLines = 5,
             shape = RoundedCornerShape(28.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -457,6 +499,28 @@ private fun InputBar(
             ) {
                 Icon(Icons.Filled.Stop, contentDescription = "Stop answering")
             }
+        } else if (listening) {
+            FilledIconButton(
+                onClick = onStopListening,
+                modifier = Modifier.size(56.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                )
+            ) {
+                Icon(Icons.Filled.Mic, contentDescription = "Stop listening")
+            }
+        } else if (text.isBlank() && voiceAvailable) {
+            FilledIconButton(
+                onClick = onMic,
+                modifier = Modifier.size(56.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            ) {
+                Icon(Icons.Outlined.Mic, contentDescription = "Ask by voice")
+            }
         } else {
             FilledIconButton(
                 onClick = onSend,
@@ -468,3 +532,19 @@ private fun InputBar(
         }
     }
 }
+
+@Composable
+private fun VoiceMessage(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    )
+}
+
+private fun hasMicPermission(context: Context) =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED

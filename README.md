@@ -90,7 +90,8 @@ nothing you write leaves the phone: there is no account, no server and no cloud 
 <details>
 <summary><b>Ask</b></summary>
 
-- Ask questions in plain language; answers stream in and can be stopped
+- Ask questions in plain language, typed or spoken; answers stream in and can be stopped
+- Voice questions use Android's on-device speech recognition, so your voice stays on the phone
 - Answers use only your notes, with numbered citations and source chips that open the note
 - Says "I couldn't find that in your notes" instead of making things up
 - Follow-up questions keep the context; past chats can be reopened, continued or deleted
