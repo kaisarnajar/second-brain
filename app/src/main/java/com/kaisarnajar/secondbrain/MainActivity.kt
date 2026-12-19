@@ -2,10 +2,11 @@ package com.kaisarnajar.secondbrain
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,7 +14,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.kaisarnajar.secondbrain.data.settings.SettingsRepository
+import com.kaisarnajar.secondbrain.security.AppLock
+import com.kaisarnajar.secondbrain.security.Biometrics
+import com.kaisarnajar.secondbrain.security.LockState
+import com.kaisarnajar.secondbrain.ui.screens.LockScreen
 import com.kaisarnajar.secondbrain.data.settings.ThemeMode
 import com.kaisarnajar.secondbrain.ui.navigation.SecondBrainNavGraph
 import com.kaisarnajar.secondbrain.ui.theme.SecondBrainTheme
@@ -22,9 +29,13 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var appLock: AppLock
+
+    private val lock get() = appLock.lock
+    private var lockMessage by mutableStateOf<String?>(null)
 
     private val notesViewModel: NotesViewModel by viewModels()
 
@@ -52,12 +63,45 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
+            val lockState by lock.state.collectAsState()
+            // With the lock on, recent apps shows a blank card instead of your notes.
+            val lockOn by appLock.enabled.collectAsState()
+            DisposableEffect(lockOn) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!lockOn)
+                onDispose {}
+            }
             SecondBrainTheme(darkTheme = darkTheme, dynamicColor = wallpaperColors) {
-                welcomeDone?.let { done ->
-                    SecondBrainNavGraph(notesViewModel = notesViewModel, showWelcome = !done)
+                when (lockState) {
+                    LockState.LOADING -> Unit // A moment of the plain background.
+                    LockState.LOCKED -> LockScreen(lockMessage, ::unlock)
+                    LockState.UNLOCKED -> welcomeDone?.let { done ->
+                        SecondBrainNavGraph(notesViewModel = notesViewModel, showWelcome = !done)
+                    }
                 }
             }
         }
+    }
+
+    private fun unlock() {
+        if (lock.authenticating) return
+        lock.authenticating = true
+        lockMessage = null
+        Biometrics.authenticate(this, "Unlock Second Brain") { ok, message ->
+            if (ok) lock.unlocked() else {
+                lock.authenticating = false
+                lockMessage = message
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lock.onReturn()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        lock.onLeave()
     }
 
     override fun onNewIntent(intent: Intent) {

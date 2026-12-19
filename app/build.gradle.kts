@@ -106,6 +106,7 @@ dependencies {
 
     // DataStore
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.biometric)
 
     // On-device AI: Gemma chat models and EmbeddingGemma 2 for search, both on LiteRT-LM.
     implementation(libs.litertlm.android)

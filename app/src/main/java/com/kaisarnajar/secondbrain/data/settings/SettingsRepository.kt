@@ -28,6 +28,8 @@ class SettingsRepository @Inject constructor(
         val CHAT_MODEL_ID = stringPreferencesKey("chat_model_id")
         val VOICE_LANGUAGE = stringPreferencesKey("voice_language")
         val VOICE_AUTO_SEND = booleanPreferencesKey("voice_auto_send")
+        val APP_LOCK = booleanPreferencesKey("app_lock")
+        val LOCK_AFTER = stringPreferencesKey("lock_after")
     }
 
     val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { prefs ->
@@ -64,6 +66,22 @@ class SettingsRepository @Inject constructor(
         context.settingsDataStore.edit { it[Keys.VOICE_AUTO_SEND] = enabled }
     }
 
+    /** Ask for fingerprint, face or the screen lock to open the app. */
+    val appLock: Flow<Boolean> = context.settingsDataStore.data.map { it[Keys.APP_LOCK] ?: false }
+
+    suspend fun setAppLock(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.APP_LOCK] = enabled }
+    }
+
+    /** How long you can be away before the app locks again. */
+    val lockAfter: Flow<LockAfter> = context.settingsDataStore.data.map { prefs ->
+        prefs[Keys.LOCK_AFTER]?.let { runCatching { LockAfter.valueOf(it) }.getOrNull() } ?: LockAfter.ONE_MINUTE
+    }
+
+    suspend fun setLockAfter(after: LockAfter) {
+        context.settingsDataStore.edit { it[Keys.LOCK_AFTER] = after.name }
+    }
+
     suspend fun setWallpaperColors(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.WALLPAPER_COLORS] = enabled }
     }
@@ -71,4 +89,10 @@ class SettingsRepository @Inject constructor(
     suspend fun setThemeMode(mode: ThemeMode) {
         context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
+}
+
+enum class LockAfter(val millis: Long, val label: String) {
+    IMMEDIATELY(0, "Right away"),
+    ONE_MINUTE(60_000, "1 min"),
+    FIVE_MINUTES(5 * 60_000, "5 min")
 }

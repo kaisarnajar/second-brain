@@ -1,5 +1,12 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Timer
+import com.kaisarnajar.secondbrain.data.settings.LockAfter
+import com.kaisarnajar.secondbrain.security.Biometrics
+import com.kaisarnajar.secondbrain.viewmodel.SettingsViewModel
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.kaisarnajar.secondbrain.ui.components.AppDialog
 import android.content.Context
 import android.os.Build
@@ -35,9 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -50,7 +55,6 @@ import com.kaisarnajar.secondbrain.ui.components.SettingsGroup
 import com.kaisarnajar.secondbrain.ui.components.SettingsRow
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.viewmodel.ModelsViewModel
-import com.kaisarnajar.secondbrain.viewmodel.SettingsViewModel
 import com.kaisarnajar.secondbrain.viewmodel.DataViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,7 +124,7 @@ fun SettingsScreen(
 
                 VoiceSection(viewModel)
 
-                PrivacySection()
+                PrivacySection(viewModel)
 
                 DataSection(dataViewModel)
 
@@ -184,8 +188,55 @@ private fun appVersion(context: Context): String = runCatching {
 
 /** What stays on the phone, and the few times the internet is used. */
 @Composable
-private fun PrivacySection() {
+private fun PrivacySection(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val appLock by viewModel.appLock.collectAsState()
+    var lockProblem by remember { mutableStateOf<String?>(null) }
+    // Turning the lock on asks to unlock once, so you know it works before it guards anything.
+    val setLock: (Boolean) -> Unit = { on ->
+        lockProblem = null
+        val activity = context as? androidx.fragment.app.FragmentActivity
+        when {
+            !on -> viewModel.setAppLock(false)
+            !Biometrics.canLock(context) -> lockProblem = "Set a screen lock on your phone first (Settings → Security)."
+            activity != null -> Biometrics.authenticate(activity, "Turn on app lock") { ok, message ->
+                if (ok) viewModel.setAppLock(true) else lockProblem = message
+            }
+        }
+    }
     SettingsGroup("Privacy") {
+        SettingsRow(
+            icon = Icons.Outlined.Fingerprint,
+            title = "App lock",
+            description = lockProblem ?: "Ask for your fingerprint, face or screen lock to open Second Brain",
+            onClick = { setLock(!appLock) },
+            trailing = { Switch(checked = appLock, onCheckedChange = setLock) }
+        )
+        if (appLock) {
+            val lockAfter by viewModel.lockAfter.collectAsState()
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Outlined.Timer,
+                title = "Lock again",
+                description = "After you leave the app. Recent apps hides your notes while the lock is on."
+            ) {
+                val options = LockAfter.entries
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    options.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = lockAfter == option,
+                            onClick = { viewModel.setLockAfter(option) },
+                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        ) { Text(option.label) }
+                    }
+                }
+            }
+        }
+        SettingsDivider()
         SettingsRow(
             icon = Icons.Outlined.Lock,
             iconTint = MaterialTheme.colorScheme.secondary,

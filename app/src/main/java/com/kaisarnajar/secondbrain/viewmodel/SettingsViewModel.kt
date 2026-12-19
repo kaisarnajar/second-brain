@@ -2,6 +2,7 @@ package com.kaisarnajar.secondbrain.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kaisarnajar.secondbrain.data.settings.LockAfter
 import com.kaisarnajar.secondbrain.data.settings.SettingsRepository
 import com.kaisarnajar.secondbrain.data.settings.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -38,6 +39,20 @@ class SettingsViewModel @Inject constructor(
 
     fun setVoiceLanguage(tag: String) {
         viewModelScope.launch { settings.setVoiceLanguage(tag) }
+    }
+
+    val appLock: StateFlow<Boolean> = settings.appLock
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val lockAfter: StateFlow<LockAfter> = settings.lockAfter
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LockAfter.ONE_MINUTE)
+
+    fun setLockAfter(after: LockAfter) {
+        viewModelScope.launch { settings.setLockAfter(after) }
+    }
+
+    fun setAppLock(enabled: Boolean) {
+        viewModelScope.launch { settings.setAppLock(enabled) }
     }
 
     fun setThemeMode(mode: ThemeMode) {
