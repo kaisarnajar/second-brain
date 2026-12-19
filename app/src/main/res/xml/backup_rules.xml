@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older. AI models are gigabytes and can be downloaded again. -->
+<!-- Android 11 and older, where these rules cover cloud backup: notes stay on this phone. -->
 <full-backup-content>
-    <exclude domain="file" path="models/" />
+    <exclude domain="root" />
+    <exclude domain="file" />
+    <exclude domain="database" />
+    <exclude domain="sharedpref" />
+    <exclude domain="external" />
 </full-backup-content>

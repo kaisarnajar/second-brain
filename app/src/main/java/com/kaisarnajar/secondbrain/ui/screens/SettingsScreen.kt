@@ -13,6 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.AlertDialog
@@ -107,14 +109,9 @@ fun SettingsScreen(
                     }
                 }
 
+                PrivacySection()
+
                 SettingsGroup("About") {
-                    SettingsRow(
-                        icon = Icons.Outlined.Lock,
-                        iconTint = MaterialTheme.colorScheme.secondary,
-                        title = "Private by design",
-                        description = "Your notes, search index and AI answers never leave this phone."
-                    )
-                    SettingsDivider()
                     SettingsRow(
                         icon = Icons.Outlined.Info,
                         iconTint = MaterialTheme.colorScheme.secondary,
@@ -160,3 +157,31 @@ fun SettingsScreen(
 private fun appVersion(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName
 }.getOrNull() ?: "Unknown"
+
+/** What stays on the phone, and the few times the internet is used. */
+@Composable
+private fun PrivacySection() {
+    SettingsGroup("Privacy") {
+        SettingsRow(
+            icon = Icons.Outlined.Lock,
+            iconTint = MaterialTheme.colorScheme.secondary,
+            title = "Everything stays on this phone",
+            description = "Your notes, search index, chats and AI answers are made and kept here. No account, no cloud."
+        )
+        SettingsDivider()
+        SettingsRow(
+            icon = Icons.Outlined.Language,
+            iconTint = MaterialTheme.colorScheme.secondary,
+            title = "When the internet is used",
+            description = "Only to download AI models from Hugging Face, when you ask. Reading text in images uses " +
+                "Google ML Kit on the phone, which may send Google anonymous usage statistics, never your images or text."
+        )
+        SettingsDivider()
+        SettingsRow(
+            icon = Icons.Outlined.CloudOff,
+            iconTint = MaterialTheme.colorScheme.secondary,
+            title = "Not in cloud backups",
+            description = "Android doesn't copy your notes to Google Drive or any other cloud."
+        )
+    }
+}
