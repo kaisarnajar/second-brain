@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +56,7 @@ import com.kaisarnajar.secondbrain.ui.components.SettingsDivider
 import com.kaisarnajar.secondbrain.ui.components.SettingsGroup
 import com.kaisarnajar.secondbrain.search.IndexStatus
 import com.kaisarnajar.secondbrain.ui.components.SettingsRow
+import com.kaisarnajar.secondbrain.ui.theme.AppType
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.util.Sizes
 import com.kaisarnajar.secondbrain.viewmodel.ModelImportProgress
@@ -195,21 +197,21 @@ private fun describe(row: ModelRow): String {
 private fun StatusChip(row: ModelRow) {
     val (text, container, content) = when {
         row.inUse -> Triple("In use", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-        row.installed -> Triple("Ready", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        row.installed -> Triple("Ready", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
         row.download is DownloadState.Running -> Triple(
             "${((row.download as DownloadState.Running).fraction * 100).toInt()}%",
-            MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer
+            MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.primary
         )
         row.model.gated -> Triple("Import", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant)
         else -> Triple("Get", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
+        text.uppercase(),
+        style = AppType.mono,
         color = content,
         modifier = Modifier
-            .background(container, MaterialTheme.shapes.small)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .background(container, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     )
 }
 

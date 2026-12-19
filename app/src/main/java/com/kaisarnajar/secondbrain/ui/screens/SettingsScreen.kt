@@ -82,7 +82,7 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             ScreenHeader(title = "Settings", eyebrow = "Second Brain")
-            Column(Modifier.padding(horizontal = Spacing.lg)) {
+            Column(Modifier.padding(horizontal = Spacing.screen)) {
                 ModelsSection(modelsViewModel, onOpenModelSetup)
 
                 SettingsGroup("Appearance") {
