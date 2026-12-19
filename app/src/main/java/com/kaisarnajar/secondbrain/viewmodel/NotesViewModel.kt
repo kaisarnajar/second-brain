@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -31,19 +32,23 @@ class NotesViewModel @Inject constructor(
     private val _isImporting = MutableStateFlow(false)
     val isImporting: StateFlow<Boolean> = _isImporting.asStateFlow()
 
-    val notes: StateFlow<List<NoteEntity>> = _searchQuery
-        .flatMapLatest { query ->
-            if (query.isBlank()) {
-                repository.getAllNotes()
-            } else {
-                repository.searchNotes(query)
-            }
-        }
+    private val _selectedTag = MutableStateFlow<String?>(null)
+    val selectedTag: StateFlow<String?> = _selectedTag.asStateFlow()
+
+    val notes: StateFlow<List<NoteEntity>> = combine(_searchQuery, _selectedTag) { query, tag -> query to tag }
+        .flatMapLatest { (query, tag) -> repository.observeNotes(query, tag) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+    val allTags: StateFlow<List<String>> = repository.observeAllTags()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun onTagSelected(tag: String?) {
+        _selectedTag.value = if (_selectedTag.value == tag) null else tag
+    }
 
     fun onSearchQueryChange(query: String) {
         _searchQuery.value = query

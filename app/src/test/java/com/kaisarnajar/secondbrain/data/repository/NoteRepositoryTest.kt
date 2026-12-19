@@ -64,6 +64,15 @@ class NoteRepositoryTest {
     }
 
     @Test
+    fun allTagsAreSortedByUseThenName(): Unit = runBlocking {
+        repository.insertNote(NoteEntity(id = 1L, title = "a", content = "", tags = ",work,ideas,"))
+        repository.insertNote(NoteEntity(id = 2L, title = "b", content = "", tags = ",ideas,"))
+        repository.insertNote(NoteEntity(id = 3L, title = "c", content = "", tags = ",books,"))
+
+        assertEquals(listOf("ideas", "books", "work"), repository.observeAllTags().first())
+    }
+
+    @Test
     fun pinnedNotesComeFirst(): Unit = runBlocking {
         repository.insertNote(NoteEntity(id = 1L, title = "Old", content = "", timestamp = 1))
         repository.insertNote(NoteEntity(id = 2L, title = "New", content = "", timestamp = 2))
@@ -90,6 +99,17 @@ private class FakeNoteDao : NoteDao {
         return flowOf(notesMap.values.filter {
             it.title.contains(query, ignoreCase = true) || it.content.contains(query, ignoreCase = true)
         })
+    }
+
+    override fun observeNotes(query: String, tag: String): Flow<List<NoteEntity>> {
+        return flowOf(notesMap.values.filter {
+            (tag.isEmpty() || it.tags.contains(",$tag,")) &&
+                (query.isEmpty() || it.title.contains(query, true) || it.content.contains(query, true))
+        })
+    }
+
+    override fun observeTagColumns(): Flow<List<String>> {
+        return flowOf(notesMap.values.map { it.tags }.filter { it.isNotEmpty() })
     }
 
     override suspend fun insertNote(note: NoteEntity): Long {
