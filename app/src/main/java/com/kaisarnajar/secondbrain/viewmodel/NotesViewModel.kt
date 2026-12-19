@@ -1,5 +1,7 @@
 package com.kaisarnajar.secondbrain.viewmodel
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
