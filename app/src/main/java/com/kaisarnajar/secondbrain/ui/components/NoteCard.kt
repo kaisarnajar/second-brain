@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
@@ -52,7 +53,12 @@ fun NoteCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(
+                onClick = onClick,
+                onClickLabel = "Open note",
+                onLongClick = onLongClick,
+                onLongClickLabel = if (onLongClick != null) "More actions" else null
+            ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = cardColor()),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -61,7 +67,7 @@ fun NoteCard(
             Row(verticalAlignment = Alignment.Top) {
                 Text(
                     text = note.title.ifBlank { "Untitled" },
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(hyphens = Hyphens.Auto),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
@@ -81,7 +87,8 @@ fun NoteCard(
                 Spacer(Modifier.height(Spacing.sm))
                 Text(
                     text = preview,
-                    style = MaterialTheme.typography.bodyMedium,
+                    // Long words like "Retrieval-Augmented" break with a hyphen, not mid-word.
+                    style = MaterialTheme.typography.bodyMedium.copy(hyphens = Hyphens.Auto),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = previewLines,
                     overflow = TextOverflow.Ellipsis

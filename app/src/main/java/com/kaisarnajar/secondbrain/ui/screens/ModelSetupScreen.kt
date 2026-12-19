@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Psychology
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kaisarnajar.secondbrain.ai.InstallState
+import com.kaisarnajar.secondbrain.ai.ModelCatalog
 import com.kaisarnajar.secondbrain.ai.download.DownloadState
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.util.DownloadSpeed
@@ -185,6 +187,9 @@ private fun Facts(state: ModelSetupState) {
         Fact(Icons.Outlined.SdStorage, Sizes.format(state.model.sizeBytes))
         Fact(Icons.Outlined.Memory, "Needs ${state.model.minRamGb} GB memory")
         Fact(Icons.Outlined.CloudOff, "Works offline")
+        if (state.withSearchModel) {
+            Fact(Icons.Outlined.ManageSearch, "+ ${Sizes.format(ModelCatalog.EMBEDDING_GEMMA.sizeBytes)} search model")
+        }
     }
 }
 

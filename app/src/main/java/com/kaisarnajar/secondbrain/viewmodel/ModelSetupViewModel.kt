@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kaisarnajar.secondbrain.ai.InstallState
 import com.kaisarnajar.secondbrain.ai.ModelCatalog
+import com.kaisarnajar.secondbrain.ai.ModelRole
 import com.kaisarnajar.secondbrain.ai.ModelInfo
 import com.kaisarnajar.secondbrain.ai.ModelManager
 import com.kaisarnajar.secondbrain.ai.ModelStatus
@@ -30,7 +31,9 @@ data class ModelSetupState(
     val secondsLeft: Long?,
     val enoughSpace: Boolean,
     val fitsInRam: Boolean,
-    val allowMobileData: Boolean
+    val allowMobileData: Boolean,
+    /** Setting up a chat model also fetches the small search model if it's missing. */
+    val withSearchModel: Boolean = false
 ) {
     val installed: Boolean get() = status.state == InstallState.INSTALLED
     val active: Boolean
@@ -46,6 +49,10 @@ class ModelSetupViewModel @Inject constructor(
 
     val model: ModelInfo = savedState.get<String>(ARG_MODEL_ID)?.let { ModelCatalog.byId(it) }
         ?: ModelCatalog.defaultChatModel(models.totalRamGb)
+
+    /** Smart search needs EmbeddingGemma; it's small, so get it along with the chat model. */
+    private val withSearchModel: Boolean
+        get() = model.role == ModelRole.CHAT && !models.isInstalled(ModelCatalog.EMBEDDING_GEMMA)
 
     private val speed = DownloadSpeed()
     private val allowMobileData = MutableStateFlow(false)
@@ -73,7 +80,8 @@ class ModelSetupViewModel @Inject constructor(
             secondsLeft = speed.secondsLeft(remaining),
             enoughSpace = status.state == InstallState.INSTALLED || models.hasSpaceFor(model),
             fitsInRam = models.fitsInRam(model),
-            allowMobileData = mobile
+            allowMobileData = mobile,
+            withSearchModel = withSearchModel
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialState())
 
@@ -83,18 +91,20 @@ class ModelSetupViewModel @Inject constructor(
             model, status, DownloadState.Idle, null, null,
             enoughSpace = status.state == InstallState.INSTALLED || models.hasSpaceFor(model),
             fitsInRam = models.fitsInRam(model),
-            allowMobileData = false
+            allowMobileData = false,
+            withSearchModel = withSearchModel
         )
     }
 
     fun setAllowMobileData(allow: Boolean) {
         allowMobileData.value = allow
         // Apply right away to a download that is waiting for Wi-Fi.
-        if (state.value.active) downloads.start(model, allow)
+        if (state.value.active) start()
     }
 
     fun start() {
         speed.reset()
+        if (withSearchModel) downloads.start(ModelCatalog.EMBEDDING_GEMMA, allowMobileData.value)
         downloads.start(model, allowMobileData.value)
     }
 

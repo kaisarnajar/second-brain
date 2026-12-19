@@ -76,6 +76,18 @@ class ModelManager(
         refresh()
     }
 
+    /**
+     * The chat model to answer with: the one picked in Settings if it's on the phone,
+     * else this phone's default if it's there, else any installed chat model.
+     */
+    fun activeChatModel(preferredId: String?, statuses: Map<String, ModelStatus> = _statuses.value): ModelInfo? {
+        fun ready(m: ModelInfo?) = m?.takeIf { statuses[it.id]?.state == InstallState.INSTALLED }
+        val chat = catalog.filter { it.role == ModelRole.CHAT }
+        return ready(chat.firstOrNull { it.id == preferredId })
+            ?: ready(chat.firstOrNull { it.id == ModelCatalog.defaultChatModel(totalRamGb).id })
+            ?: chat.firstOrNull { statuses[it.id]?.state == InstallState.INSTALLED }
+    }
+
     /** Bytes used by all models together. */
     fun bytesUsed(): Long = _statuses.value.values.sumOf { it.bytesOnDisk }
 

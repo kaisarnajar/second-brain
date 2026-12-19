@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -70,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
+import com.kaisarnajar.secondbrain.search.IndexStatus
+import com.kaisarnajar.secondbrain.viewmodel.SearchMode
 import com.kaisarnajar.secondbrain.ui.components.EmptyState
 import com.kaisarnajar.secondbrain.ui.components.NoteActionsSheet
 import com.kaisarnajar.secondbrain.ui.components.NoteCard
@@ -95,6 +99,10 @@ fun NotesScreen(
     val importProgress by viewModel.importProgress.collectAsState()
     val allTags by viewModel.allTags.collectAsState()
     val selectedTag by viewModel.selectedTag.collectAsState()
+    val indexStatus by viewModel.indexStatus.collectAsState()
+    val smartAvailable by viewModel.smartAvailable.collectAsState()
+    val searchMode by viewModel.searchMode.collectAsState()
+    val smartSearch by viewModel.smartSearch.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -192,13 +200,37 @@ fun NotesScreen(
                     SearchField(
                         query = searchQuery,
                         onQueryChange = viewModel::onSearchQueryChange,
-                        placeholder = "Search your notes"
+                        placeholder = if (smartAvailable) "Search by words or meaning" else "Search your notes"
                     )
+                    AnimatedVisibility(visible = smartAvailable && searchQuery.isNotBlank()) {
+                        SearchModeRow(searchMode, smartSearch?.loading == true, viewModel::onSearchModeChange)
+                    }
                     if (allTags.isNotEmpty()) {
                         Spacer(Modifier.height(Spacing.md))
                         TagFilterRow(allTags, selectedTag, viewModel::onTagSelected)
                     }
+                    IndexingLine(indexStatus)
                 }
+            }
+
+            smartSearch?.let { smart ->
+                if (smart.notes.isEmpty() && !smart.loading) {
+                    item(key = "no_smart_results", span = StaggeredGridItemSpan.FullLine) {
+                        EmptyState(
+                            icon = Icons.Outlined.SearchOff,
+                            title = "Nothing close to that",
+                            message = "No note is about “${smart.query}”. Try other words, or switch to Exact words."
+                        )
+                    }
+                } else if (smart.notes.isNotEmpty()) {
+                    item(key = "header_best", span = StaggeredGridItemSpan.FullLine) {
+                        SectionHeader("Best matches", icon = Icons.Outlined.AutoAwesome, count = smart.notes.size)
+                    }
+                    items(smart.notes, key = { it.id }) { note ->
+                        NoteGridItem(Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo)
+                    }
+                }
+                return@LazyVerticalStaggeredGrid
             }
 
             if (notes.isEmpty()) {
@@ -357,6 +389,51 @@ private fun ImportingDialog(progress: ImportProgress) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** Choose between matching exact words and matching meaning. */
+@Composable
+private fun SearchModeRow(mode: SearchMode, loading: Boolean, onChange: (SearchMode) -> Unit) {
+    Row(
+        modifier = Modifier.padding(top = Spacing.md, start = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FilterChip(
+            selected = mode == SearchMode.SMART,
+            onClick = { onChange(SearchMode.SMART) },
+            label = { Text("By meaning") },
+            leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+        )
+        FilterChip(
+            selected = mode == SearchMode.EXACT,
+            onClick = { onChange(SearchMode.EXACT) },
+            label = { Text("Exact words") }
+        )
+        if (loading && mode == SearchMode.SMART) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+    }
+}
+
+/** A quiet line under the search box while notes are being prepared for smart search. */
+@Composable
+private fun IndexingLine(status: IndexStatus?) {
+    AnimatedVisibility(visible = status?.running == true && status.total > 0) {
+        val s = status ?: return@AnimatedVisibility
+        Column(Modifier.padding(top = Spacing.md, start = Spacing.xs, end = Spacing.xs)) {
+            Text(
+                "Preparing notes for smart search · ${s.done} of ${s.total}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            LinearProgressIndicator(
+                progress = { if (s.total == 0) 0f else s.done.toFloat() / s.total },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

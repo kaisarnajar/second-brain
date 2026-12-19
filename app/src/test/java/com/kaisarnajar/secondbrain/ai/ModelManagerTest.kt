@@ -102,3 +102,33 @@ class ModelManagerTest {
         assertFalse(manager(FakeDevice(ramGb = 3.8)).fitsInRam(small))
     }
 }
+
+class ActiveChatModelTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val device = object : DeviceInfo {
+        override val totalRamBytes: Long = (7.4 * GIB).toLong()
+        override fun freeBytes(dir: File): Long = Long.MAX_VALUE
+    }
+
+    private fun statuses(vararg installed: ModelInfo) = ModelCatalog.all.associate { m ->
+        m.id to ModelStatus(m, if (m in installed) InstallState.INSTALLED else InstallState.MISSING, 0)
+    }
+
+    @Test
+    fun pickedModelWinsWhenInstalled() {
+        val m = ModelManager(tmp.root, device)
+        val s = statuses(ModelCatalog.GEMMA_4_E2B, ModelCatalog.GEMMA_3_1B)
+        assertEquals(ModelCatalog.GEMMA_3_1B, m.activeChatModel("gemma-3-1b", s))
+    }
+
+    @Test
+    fun fallsBackToPhoneDefaultThenAnyInstalled() {
+        val m = ModelManager(tmp.root, device)
+        assertEquals(ModelCatalog.GEMMA_4_E2B, m.activeChatModel("gemma-3-1b", statuses(ModelCatalog.GEMMA_4_E2B)))
+        assertEquals(ModelCatalog.GEMMA_4_E4B, m.activeChatModel(null, statuses(ModelCatalog.GEMMA_4_E4B)))
+        assertEquals(null, m.activeChatModel(null, statuses(ModelCatalog.EMBEDDING_GEMMA)))
+    }
+}

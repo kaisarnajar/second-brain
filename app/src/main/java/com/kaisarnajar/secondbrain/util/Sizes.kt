@@ -12,10 +12,10 @@ object Sizes {
         val mb = kb * 1000
         val gb = mb * 1000
         return when {
-            bytes >= 10 * gb -> String.format(locale, "%d GB", (bytes / gb).toLong())
+            bytes >= 10 * gb -> String.format(locale, "%d GB", Math.round(bytes / gb))
             bytes >= gb -> String.format(locale, "%.1f GB", bytes / gb)
-            bytes >= mb -> String.format(locale, "%d MB", (bytes / mb).toLong())
-            bytes >= kb -> String.format(locale, "%d KB", (bytes / kb).toLong())
+            bytes >= mb -> String.format(locale, "%d MB", Math.round(bytes / mb))
+            bytes >= kb -> String.format(locale, "%d KB", Math.round(bytes / kb))
             else -> "$bytes B"
         }
     }

@@ -13,12 +13,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -26,6 +30,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,17 +46,31 @@ import com.kaisarnajar.secondbrain.ui.components.SettingsDivider
 import com.kaisarnajar.secondbrain.ui.components.SettingsGroup
 import com.kaisarnajar.secondbrain.ui.components.SettingsRow
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
+import com.kaisarnajar.secondbrain.viewmodel.ModelsViewModel
 import com.kaisarnajar.secondbrain.viewmodel.SettingsViewModel
+import com.kaisarnajar.secondbrain.viewmodel.DataViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onOpenModelSetup: (String) -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+    modelsViewModel: ModelsViewModel = hiltViewModel(),
+    dataViewModel: DataViewModel = hiltViewModel()
+) {
     val themeMode by viewModel.themeMode.collectAsState()
     val wallpaperColors by viewModel.wallpaperColors.collectAsState()
     val context = LocalContext.current
     var showLicenses by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        modelsViewModel.messages.collect { snackbarHostState.showSnackbar(it) }
+    }
+    LaunchedEffect(Unit) {
+        dataViewModel.messages.collect { snackbarHostState.showSnackbar(it) }
+    }
 
-    Scaffold { innerPadding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -60,6 +79,8 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         ) {
             ScreenHeader(title = "Settings", eyebrow = "Second Brain")
             Column(Modifier.padding(horizontal = Spacing.lg)) {
+                ModelsSection(modelsViewModel, onOpenModelSetup)
+
                 SettingsGroup("Appearance") {
                     SettingsRow(
                         icon = Icons.Outlined.Palette,
@@ -93,14 +114,11 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                     }
                 }
 
+                PrivacySection()
+
+                DataSection(dataViewModel)
+
                 SettingsGroup("About") {
-                    SettingsRow(
-                        icon = Icons.Outlined.Lock,
-                        iconTint = MaterialTheme.colorScheme.secondary,
-                        title = "Private by design",
-                        description = "Your notes, search index and AI answers never leave this phone."
-                    )
-                    SettingsDivider()
                     SettingsRow(
                         icon = Icons.Outlined.Info,
                         iconTint = MaterialTheme.colorScheme.secondary,
@@ -146,3 +164,31 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
 private fun appVersion(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName
 }.getOrNull() ?: "Unknown"
+
+/** What stays on the phone, and the few times the internet is used. */
+@Composable
+private fun PrivacySection() {
+    SettingsGroup("Privacy") {
+        SettingsRow(
+            icon = Icons.Outlined.Lock,
+            iconTint = MaterialTheme.colorScheme.secondary,
+            title = "Everything stays on this phone",
+            description = "Your notes, search index, chats and AI answers are made and kept here. No account, no cloud."
+        )
+        SettingsDivider()
+        SettingsRow(
+            icon = Icons.Outlined.Language,
+            iconTint = MaterialTheme.colorScheme.secondary,
+            title = "When the internet is used",
+            description = "Only to download AI models from Hugging Face, when you ask. Reading text in images uses " +
+                "Google ML Kit on the phone, which may send Google anonymous usage statistics, never your images or text."
+        )
+        SettingsDivider()
+        SettingsRow(
+            icon = Icons.Outlined.CloudOff,
+            iconTint = MaterialTheme.colorScheme.secondary,
+            title = "Not in cloud backups",
+            description = "Android doesn't copy your notes to Google Drive or any other cloud. Make your own copy with Back up notes."
+        )
+    }
+}

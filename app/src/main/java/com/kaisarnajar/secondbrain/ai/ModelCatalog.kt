@@ -94,29 +94,24 @@ object ModelCatalog {
         pageUrl = "$HF/litert-community/Gemma3-1B-IT"
     )
 
+    /** Open (Apache 2.0), one file, runs on LiteRT-LM like the chat models. */
     val EMBEDDING_GEMMA = ModelInfo(
-        id = "embeddinggemma-300m",
-        name = "EmbeddingGemma",
+        id = "embeddinggemma-2-text-270m",
+        name = "EmbeddingGemma 2",
         description = "Understands what your notes mean, so search and Ask find the right ones.",
         role = ModelRole.EMBEDDING,
         files = listOf(
             ModelFile(
-                fileName = "embeddinggemma-300M_seq512_mixed-precision.tflite",
-                url = hfFile("litert-community/embeddinggemma-300m", "embeddinggemma-300M_seq512_mixed-precision.tflite"),
-                sizeBytes = 179_132_472,
-                sha256 = "ad09e81557203cb0e177abf9bf8727dfe138a7d394aa0f70f0b2ed16432e121a"
-            ),
-            ModelFile(
-                fileName = "sentencepiece.model",
-                url = hfFile("litert-community/embeddinggemma-300m", "sentencepiece.model"),
-                sizeBytes = 4_683_319,
-                sha256 = "d6daa52d93d7aad10e8388bd526c4e501d914b47177398d1d9621f1fe48438c7"
+                fileName = "embeddinggemma-2-text-270m.litertlm",
+                url = hfFile("litert-community/embeddinggemma-2-text-270m-litert-lm", "embeddinggemma-2-text-270m.litertlm"),
+                sizeBytes = 164_626_432,
+                sha256 = "2d079ee2f6f066b1f368e8d7c819f55214eaef1d0513b312321901f30ab286fb"
             )
         ),
         minRamGb = 3,
-        gated = true,
-        licenseUrl = "https://ai.google.dev/gemma/terms",
-        pageUrl = "$HF/litert-community/embeddinggemma-300m"
+        gated = false,
+        licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
+        pageUrl = "$HF/litert-community/embeddinggemma-2-text-270m-litert-lm"
     )
 
     val all: List<ModelInfo> = listOf(GEMMA_4_E2B, GEMMA_4_E4B, GEMMA_3_1B, EMBEDDING_GEMMA)

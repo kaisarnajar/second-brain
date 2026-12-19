@@ -19,14 +19,61 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import com.kaisarnajar.secondbrain.search.IndexStatus
+import com.kaisarnajar.secondbrain.search.SearchIndex
+import com.kaisarnajar.secondbrain.search.Retriever
+import com.kaisarnajar.secondbrain.ai.ModelManager
+import com.kaisarnajar.secondbrain.ai.llm.NoteAi
+import com.kaisarnajar.secondbrain.ai.llm.TitleAndTags
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class NotesViewModel @Inject constructor(
     private val repository: NoteRepository,
-    private val importRepository: ImportRepository
+    private val importRepository: ImportRepository,
+    searchIndex: SearchIndex,
+    private val retriever: Retriever,
+    private val noteAi: NoteAi,
+    models: ModelManager
 ) : ViewModel() {
+
+    /** True when a chat model is on the phone, so AI actions can be offered. */
+    val aiAvailable: StateFlow<Boolean> = models.statuses
+        .map { models.activeChatModel(null, it) != null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), models.activeChatModel(null) != null)
+
+    /** The summary so far; cancelling the collector stops the model. */
+    fun summarize(note: NoteEntity): Flow<String> = noteAi.summarize(note.title, note.content)
+
+    /** Asks Gemma for a title and tags, preferring tags already in use. */
+    suspend fun suggestTitleAndTags(title: String, content: String): TitleAndTags =
+        noteAi.suggestTitleAndTags(title, content, allTags.value)
+
+    /** Puts a summary at the top of the note. */
+    fun addSummary(note: NoteEntity, summary: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            val current = repository.getNoteById(note.id) ?: return@launch
+            repository.updateNote(
+                current.copy(
+                    content = "## Summary\n${summary.trim()}\n\n---\n\n${current.content}",
+                    timestamp = System.currentTimeMillis()
+                )
+            )
+            onDone()
+        }
+    }
+
+    /** Shown on the home screen while notes are being prepared for smart search. */
+    val indexStatus: StateFlow<IndexStatus?> = searchIndex.status
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -50,6 +97,61 @@ class NotesViewModel @Inject constructor(
 
     val allTags: StateFlow<List<String>> = repository.observeAllTags()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _searchMode = MutableStateFlow(SearchMode.SMART)
+    val searchMode: StateFlow<SearchMode> = _searchMode.asStateFlow()
+
+    /** Smart search needs EmbeddingGemma on the phone. */
+    val smartAvailable: StateFlow<Boolean> = indexStatus
+        .map { it?.modelReady == true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    fun onSearchModeChange(mode: SearchMode) {
+        _searchMode.value = mode
+    }
+
+    /**
+     * Results by meaning, best first, followed by notes that contain the exact words but
+     * weren't close enough in meaning. Null when smart search isn't in use.
+     */
+    val smartSearch: StateFlow<SmartSearch?> =
+        combine(_searchQuery, _searchMode, smartAvailable, _selectedTag) { q, mode, available, tag ->
+            SmartQuery(q.trim(), tag, mode == SearchMode.SMART && available && q.isNotBlank())
+        }
+            .distinctUntilChanged()
+            .flatMapLatest { query ->
+                if (!query.active) flowOf(null) else smartResults(query)
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private var lastSmartNotes: List<NoteEntity> = emptyList()
+
+    private fun smartResults(query: SmartQuery): Flow<SmartSearch> = flow {
+        emit(SmartSearch(query.text, loading = true, notes = lastSmartNotes))
+        delay(SMART_SEARCH_DEBOUNCE_MS) // wait for typing to pause
+        val ranked = runCatching { retriever.notes(query.text) }.getOrDefault(emptyList())
+        emitAll(
+            combine(
+                repository.observeNotes("", query.tag),
+                repository.observeNotes(query.text, query.tag)
+            ) { all, exact ->
+                val byId = all.associateBy { it.id }
+                val byMeaning = ranked.mapNotNull { byId[it.noteId] }
+                val ids = byMeaning.map { it.id }.toSet()
+                (byMeaning + exact.filter { it.id !in ids })
+            }.map { notes ->
+                lastSmartNotes = notes
+                SmartSearch(query.text, loading = false, notes = notes)
+            }
+        )
+    }
+
+    /** Notes closest in meaning to [noteId], best first; empty without the search model. */
+    suspend fun relatedNotes(noteId: Long): List<NoteEntity> {
+        if (!retriever.isAvailable()) return emptyList()
+        val matches = runCatching { retriever.related(noteId) }.getOrDefault(emptyList())
+        return matches.mapNotNull { repository.getNoteById(it.noteId) }
+    }
 
     fun onTagSelected(tag: String?) {
         _selectedTag.value = if (_selectedTag.value == tag) null else tag
@@ -193,3 +295,11 @@ data class ImportResult(val imported: Int, val failed: Int) {
             else -> "Imported $imported, couldn't read $failed"
         }
 }
+
+enum class SearchMode { EXACT, SMART }
+
+data class SmartSearch(val query: String, val loading: Boolean, val notes: List<NoteEntity>)
+
+private data class SmartQuery(val text: String, val tag: String?, val active: Boolean)
+
+private const val SMART_SEARCH_DEBOUNCE_MS = 300L

@@ -11,6 +11,10 @@ interface NoteDao {
     @Query("SELECT * FROM notes ORDER BY pinned DESC, timestamp DESC")
     fun getAllNotes(): Flow<List<NoteEntity>>
 
+    /** Every note, once (for indexing and backups). */
+    @Query("SELECT * FROM notes ORDER BY id")
+    suspend fun allNotesOnce(): List<NoteEntity>
+
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun getNoteById(id: Long): NoteEntity?
 
@@ -42,5 +46,9 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteNoteById(id: Long)
+
+    /** Deletes every note (and, through the database, its search sections). */
+    @Query("DELETE FROM notes")
+    suspend fun deleteAll()
 }
 

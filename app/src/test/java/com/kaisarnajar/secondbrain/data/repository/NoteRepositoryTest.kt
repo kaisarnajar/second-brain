@@ -91,6 +91,10 @@ private class FakeNoteDao : NoteDao {
         return flowOf(notesMap.values.sortedWith(compareByDescending<NoteEntity> { it.pinned }.thenByDescending { it.timestamp }))
     }
 
+    override suspend fun allNotesOnce(): List<NoteEntity> = notesMap.values.sortedBy { it.id }
+
+    override suspend fun deleteAll() = notesMap.clear()
+
     override suspend fun getNoteById(id: Long): NoteEntity? {
         return notesMap[id]
     }

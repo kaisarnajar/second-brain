@@ -9,6 +9,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
@@ -22,7 +25,13 @@ fun SectionHeader(
     count: Int? = null
 ) {
     Row(
-        modifier = modifier.padding(top = Spacing.md, bottom = Spacing.sm),
+        // Read as one heading, "Pinned, 2", not as "PINNED" and a loose number; TalkBack can jump between headings.
+        modifier = modifier
+            .padding(top = Spacing.md, bottom = Spacing.sm)
+            .clearAndSetSemantics {
+                heading()
+                contentDescription = if (count != null) "$text, $count" else text
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {

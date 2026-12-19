@@ -39,6 +39,27 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import com.kaisarnajar.secondbrain.ai.llm.TitleAndTags
+import com.kaisarnajar.secondbrain.data.local.NoteTags
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.layout.width
+import kotlinx.coroutines.flow.Flow
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.outlined.AutoAwesome
+import com.kaisarnajar.secondbrain.ui.components.SectionHeader
+import com.kaisarnajar.secondbrain.util.Markdown
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -83,7 +104,8 @@ fun NoteEditorScreen(
     noteId: Long?,
     initialIsEditing: Boolean = false,
     viewModel: NotesViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onOpenNote: (Long) -> Unit = {}
 ) {
     val isNewNote = noteId == null || noteId <= 0L
     var isEditing by remember { mutableStateOf(isNewNote || initialIsEditing) }
@@ -95,6 +117,10 @@ fun NoteEditorScreen(
     var content by remember { mutableStateOf(TextFieldValue("")) }
     var tags by remember { mutableStateOf(emptyList<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var summarizing by remember { mutableStateOf(false) }
+    var suggesting by remember { mutableStateOf(false) }
+    var suggestion by remember { mutableStateOf<TitleAndTags?>(null) }
+    val aiAvailable by viewModel.aiAvailable.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -108,6 +134,11 @@ fun NoteEditorScreen(
         }
     }
     LaunchedEffect(noteId) { reload() }
+
+    var related by remember { mutableStateOf(emptyList<NoteEntity>()) }
+    LaunchedEffect(noteId, note?.timestamp) {
+        if (!isNewNote) related = viewModel.relatedNotes(noteId!!)
+    }
 
     val save: () -> Unit = {
         viewModel.saveNote(
@@ -134,6 +165,26 @@ fun NoteEditorScreen(
                     }
                 },
                 actions = {
+                    if (isEditing && aiAvailable && content.text.isNotBlank()) {
+                        if (suggesting) {
+                            CircularProgressIndicator(Modifier.padding(horizontal = 14.dp).size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            IconButton(onClick = {
+                                suggesting = true
+                                scope.launch {
+                                    suggestion = runCatching { viewModel.suggestTitleAndTags(title, content.text) }
+                                        .getOrDefault(TitleAndTags(null, emptyList()))
+                                    suggesting = false
+                                }
+                            }) {
+                                Icon(
+                                    Icons.Outlined.AutoAwesome,
+                                    contentDescription = "Suggest a title and tags",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
                     if (isEditing) {
                         TextButton(onClick = save) { Text("Save") }
                     }
@@ -151,7 +202,8 @@ fun NoteEditorScreen(
                     },
                     onShare = { shareNote(context, note!!) },
                     onDelete = { confirmDelete = true },
-                    onEdit = { isEditing = true }
+                    onEdit = { isEditing = true },
+                    onSummarize = if (aiAvailable && note!!.content.isNotBlank()) ({ summarizing = true }) else null
                 )
             }
         },
@@ -170,8 +222,32 @@ fun NoteEditorScreen(
                 onContentChange = { content = it }
             )
         } else {
-            note?.let { ReadingBody(it, Modifier.padding(innerPadding)) }
+            note?.let { ReadingBody(it, related, onOpenNote, Modifier.padding(innerPadding)) }
         }
+    }
+
+    suggestion?.let { suggested ->
+        SuggestionDialog(
+            suggestion = suggested,
+            currentTags = tags,
+            onApply = { newTitle, newTags ->
+                if (newTitle != null) title = newTitle
+                tags = (tags + newTags).map(NoteTags::normalize).distinct()
+                suggestion = null
+            },
+            onDismiss = { suggestion = null }
+        )
+    }
+
+    if (summarizing && note != null) {
+        SummarySheet(
+            summarize = { viewModel.summarize(note!!) },
+            onAdd = { summary ->
+                viewModel.addSummary(note!!, summary) { scope.launch { reload() } }
+                summarizing = false
+            },
+            onDismiss = { summarizing = false }
+        )
     }
 
     if (confirmDelete) {
@@ -193,7 +269,12 @@ fun NoteEditorScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReadingBody(note: NoteEntity, modifier: Modifier = Modifier) {
+private fun ReadingBody(
+    note: NoteEntity,
+    related: List<NoteEntity>,
+    onOpenNote: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
     SelectionContainer(modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -201,7 +282,11 @@ private fun ReadingBody(note: NoteEntity, modifier: Modifier = Modifier) {
                 .padding(horizontal = Spacing.screen)
                 .padding(bottom = 120.dp)
         ) {
-            Text(note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                note.title.ifBlank { "Untitled" },
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() }
+            )
             Spacer(Modifier.height(Spacing.sm))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -236,6 +321,47 @@ private fun ReadingBody(note: NoteEntity, modifier: Modifier = Modifier) {
             } else {
                 MarkdownText(note.content)
             }
+            if (related.isNotEmpty()) {
+                RelatedNotes(related, onOpenNote)
+            }
+        }
+    }
+}
+
+/** Notes about similar things, found by meaning. Tapping one opens it. */
+@Composable
+private fun RelatedNotes(notes: List<NoteEntity>, onOpen: (Long) -> Unit) {
+    Column(Modifier.padding(top = Spacing.xxl)) {
+        SectionHeader("Related notes", icon = Icons.Outlined.AutoAwesome)
+        Spacer(Modifier.height(Spacing.sm))
+        notes.forEach { other ->
+            Surface(
+                onClick = { onOpen(other.id) },
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = Spacing.sm)
+            ) {
+                Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
+                    Text(
+                        other.title.ifBlank { "Untitled" },
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val preview = remember(other.content) { Markdown.toPlainText(other.content).replace('\n', ' ') }
+                    if (preview.isNotBlank()) {
+                        Text(
+                            preview,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -246,7 +372,8 @@ private fun ReadingBar(
     onTogglePin: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onSummarize: (() -> Unit)?
 ) {
     BottomAppBar(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -271,6 +398,11 @@ private fun ReadingBar(
         }
         IconButton(onClick = onShare) { Icon(Icons.Outlined.Share, contentDescription = "Share") }
         IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = "Delete") }
+        if (onSummarize != null) {
+            IconButton(onClick = onSummarize) {
+                Icon(Icons.Outlined.AutoAwesome, contentDescription = "Summarize", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
         }
     )
 }
@@ -353,4 +485,129 @@ private fun FormattingToolbar(onAction: ((EditState) -> EditState) -> Unit) {
 @Composable
 private fun ToolButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) { Icon(icon, contentDescription = label) }
+}
+
+/** Writes a summary of the note on the phone; it can be copied or added to the note. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SummarySheet(
+    summarize: () -> Flow<String>,
+    onAdd: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var summary by remember { mutableStateOf("") }
+    var done by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    // Collecting stops when the sheet closes, which stops the model too.
+    LaunchedEffect(Unit) {
+        try {
+            summarize().collect { summary = it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+        }
+        done = true
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .padding(horizontal = Spacing.xl)
+                .padding(bottom = Spacing.xxl)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(Spacing.sm))
+                Text("Summary", style = MaterialTheme.typography.titleLarge)
+            }
+            Spacer(Modifier.height(Spacing.md))
+            when {
+                failed -> Text("Couldn't summarize this note. Please try again.", color = MaterialTheme.colorScheme.error)
+                summary.isEmpty() -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                ) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text("Reading your note…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                else -> MarkdownText(summary)
+            }
+            Spacer(Modifier.height(Spacing.lg))
+            Text(
+                "Written on this phone by Gemma. Check it before relying on it.",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.outline
+            )
+            if (done && !failed && summary.isNotBlank()) {
+                Spacer(Modifier.height(Spacing.lg))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Button(onClick = { onAdd(summary) }) { Text("Add to note") }
+                    OutlinedButton(onClick = { clipboard.setText(AnnotatedString(summary)) }) { Text("Copy") }
+                }
+            }
+        }
+    }
+}
+
+/** Shows Gemma's title and tags; the user picks which to use. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SuggestionDialog(
+    suggestion: TitleAndTags,
+    currentTags: List<String>,
+    onApply: (title: String?, tags: List<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val newTags = suggestion.tags.filter { it !in currentTags }
+    var useTitle by remember { mutableStateOf(suggestion.title != null) }
+    var chosen by remember { mutableStateOf(newTags.toSet()) }
+    val empty = suggestion.title == null && newTags.isEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+        title = { Text(if (empty) "No suggestions" else "Suggestions") },
+        text = {
+            if (empty) {
+                Text("Gemma had nothing new to suggest for this note.")
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    suggestion.title?.let { suggested ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = useTitle, onCheckedChange = { useTitle = it })
+                            Column {
+                                Text("Title", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(suggested, style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                    }
+                    if (newTags.isNotEmpty()) {
+                        Text("Tags", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            newTags.forEach { tag ->
+                                FilterChip(
+                                    selected = tag in chosen,
+                                    onClick = { chosen = if (tag in chosen) chosen - tag else chosen + tag },
+                                    label = { Text("#$tag") }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (empty) {
+                TextButton(onClick = onDismiss) { Text("OK") }
+            } else {
+                TextButton(
+                    onClick = { onApply(suggestion.title.takeIf { useTitle }, newTags.filter { it in chosen }) },
+                    enabled = useTitle || chosen.isNotEmpty()
+                ) { Text("Use") }
+            }
+        },
+        dismissButton = { if (!empty) TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }

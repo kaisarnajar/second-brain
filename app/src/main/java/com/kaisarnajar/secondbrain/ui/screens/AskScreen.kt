@@ -1,46 +1,470 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ModalBottomSheet
+import com.kaisarnajar.secondbrain.data.local.ConversationSummary
+import com.kaisarnajar.secondbrain.util.DateLabels
+import com.kaisarnajar.secondbrain.util.Markdown
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AssistChip
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
+import com.kaisarnajar.secondbrain.util.Citations
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.kaisarnajar.secondbrain.ui.components.EmptyState
+import com.kaisarnajar.secondbrain.ui.components.MarkdownText
+import com.kaisarnajar.secondbrain.ui.components.ScreenHeader
+import com.kaisarnajar.secondbrain.ui.theme.Spacing
+import com.kaisarnajar.secondbrain.viewmodel.AnswerPhase
+import com.kaisarnajar.secondbrain.viewmodel.AskUiState
+import com.kaisarnajar.secondbrain.viewmodel.AskViewModel
+import com.kaisarnajar.secondbrain.viewmodel.ChatMessage
 
 @Composable
-fun AskScreen() {
+fun AskScreen(
+    onOpenModelSetup: () -> Unit,
+    onOpenNote: (Long) -> Unit,
+    viewModel: AskViewModel = hiltViewModel()
+) {
+    val state by viewModel.state.collectAsState()
+    val modelReady by viewModel.modelReady.collectAsState()
+    var input by rememberSaveable { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val history by viewModel.history.collectAsState()
+    val suggestions by viewModel.suggestions.collectAsState()
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+
     Column(
-        modifier = Modifier
+        Modifier
             .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+            .statusBarsPadding()
+            .imePadding()
     ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.Chat,
-            contentDescription = null,
-            modifier = Modifier.size(56.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(Modifier.height(16.dp))
-        Text("Ask your notes", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
+        ScreenHeader(title = "Ask", eyebrow = "Answers from your notes") {
+            if (history.isNotEmpty()) {
+                IconButton(onClick = { showHistory = true }) {
+                    Icon(Icons.Outlined.History, contentDescription = "Past chats")
+                }
+            }
+            if (state.messages.isNotEmpty()) {
+                IconButton(onClick = viewModel::newChat) {
+                    Icon(Icons.Outlined.AddComment, contentDescription = "New chat")
+                }
+            }
+        }
+
+        Box(Modifier.weight(1f)) {
+            when {
+                !modelReady -> EmptyState(
+                    icon = Icons.Outlined.AutoAwesome,
+                    title = "Set up AI to ask your notes",
+                    message = "Ask runs Gemma right on this phone, so your notes never leave it. It's a one-time download.",
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
+                    Button(onClick = onOpenModelSetup) { Text("Set up AI") }
+                }
+                state.messages.isEmpty() -> EmptyState(
+                    icon = Icons.AutoMirrored.Outlined.Chat,
+                    title = "Ask anything about your notes",
+                    message = "Answers come only from what you've written, and point to the notes they used.",
+                    // Scrolls on small screens, where the suggestions may not fit.
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Suggestions(suggestions) { question ->
+                        viewModel.send(question)
+                        keyboard?.hide()
+                    }
+                }
+                else -> Messages(state, onOpenNote)
+            }
+        }
+
+        if (showHistory) {
+            HistorySheet(
+                chats = history,
+                currentId = state.conversationId,
+                onOpen = { viewModel.open(it); showHistory = false },
+                onDelete = viewModel::delete,
+                onDismiss = { showHistory = false }
+            )
+        }
+
+        if (modelReady) {
+            InputBar(
+                text = input,
+                onTextChange = { input = it },
+                answering = state.answering,
+                onSend = {
+                    viewModel.send(input)
+                    input = ""
+                    keyboard?.hide()
+                },
+                onStop = viewModel::stop
+            )
+        }
+    }
+}
+
+@Composable
+private fun Messages(state: AskUiState, onOpenNote: (Long) -> Unit) {
+    val listState = rememberLazyListState()
+    val last = state.messages.lastOrNull()
+    // Follow the answer as it's written.
+    LaunchedEffect(state.messages.size, last?.text?.length, state.phase) {
+        // A huge offset means "to the very end", so a long answer's newest line stays in view.
+        if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex, Int.MAX_VALUE)
+    }
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        items(state.messages, key = { it.id }) { message ->
+            if (message.fromUser) Question(message.text)
+            else Answer(message, if (message.live) state.phase else null, state.readingNotes, onOpenNote)
+        }
+    }
+}
+
+@Composable
+private fun Question(text: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = "You asked: $text" },
+        horizontalArrangement = Arrangement.End
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 6.dp),
+            modifier = Modifier.widthIn(max = 300.dp)
+        ) {
+            Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md))
+        }
+    }
+}
+
+@Composable
+private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int, onOpenNote: (Long) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Outlined.AutoAwesome,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("Second Brain", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.size(Spacing.sm))
+        AnimatedContent(targetState = message.text.isEmpty() && phase != null, label = "answer") { waiting ->
+            if (waiting) {
+                PhaseLine(phase, readingNotes)
+            } else {
+                Column {
+                    if (message.failed) {
+                        Text(message.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+                    } else {
+                        val byNumber = remember(message.sources) { message.sources.associateBy { it.number } }
+                        MarkdownText(
+                            message.text,
+                            citable = byNumber.keys,
+                            onCitation = { n -> byNumber[n]?.let { onOpenNote(it.noteId) } }
+                        )
+                        if (!message.live) SourceChips(message, onOpenNote)
+                    }
+                    if (message.stopped) {
+                        Text(
+                            "Stopped",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(top = Spacing.xs)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Starter questions; tapping one asks it. */
+@Composable
+private fun Suggestions(questions: List<String>, onAsk: (String) -> Unit) {
+    if (questions.isEmpty()) return
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        modifier = Modifier.padding(top = Spacing.md)
+    ) {
         Text(
-            "Coming soon: ask questions and get answers from your own notes, fully on-device.",
-            style = MaterialTheme.typography.bodyMedium,
+            "Try asking",
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            modifier = Modifier.align(Alignment.CenterHorizontally)
         )
+        questions.forEach { question ->
+            Surface(
+                onClick = { onAsk(question) },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)
+                ) {
+                    Icon(
+                        Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(Spacing.md))
+                    Text(question, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+/** Past chats: open one to read or continue it, or delete it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HistorySheet(
+    chats: List<ConversationSummary>,
+    currentId: Long?,
+    onOpen: (Long) -> Unit,
+    onDelete: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            "Past chats",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.sm)
+        )
+        if (chats.isEmpty()) {
+            Text(
+                "No chats yet.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(Spacing.xl)
+            )
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xxl)) {
+            items(chats, key = { it.id }) { chat ->
+                ListItem(
+                    headlineContent = { Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = {
+                        val preview = chat.preview?.let { text ->
+                            Citations.strip(Markdown.toPlainText(text)).lines()
+                                .joinToString(" ") { it.trim().removePrefix("•").removePrefix("*").trim() }
+                        }
+                        Text(
+                            listOfNotNull(DateLabels.relative(chat.updatedAt), preview?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    trailingContent = {
+                        IconButton(onClick = { onDelete(chat.id) }) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete chat: ${chat.title}")
+                        }
+                    },
+                    colors = ListItemDefaults.colors(
+                        containerColor = if (chat.id == currentId) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+                    ),
+                    modifier = Modifier
+                        .animateItem()
+                        .clickable { onOpen(chat.id) }
+                )
+            }
+        }
+    }
+}
+
+/** The notes an answer cited; tap one to open it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SourceChips(message: ChatMessage, onOpenNote: (Long) -> Unit) {
+    val cited = remember(message.text, message.sources) {
+        val used = Citations.used(message.text)
+        message.sources.filter { it.number in used }.sortedBy { it.number }
+    }
+    if (cited.isEmpty()) return
+    Column(Modifier.padding(top = Spacing.md)) {
+        Text(
+            "From your notes",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.size(Spacing.xs))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            cited.forEach { source ->
+                AssistChip(
+                    onClick = { onOpenNote(source.noteId) },
+                    label = { Text(source.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        ) {
+                            Text(
+                                source.number.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .widthIn(max = 280.dp)
+                        .semantics { contentDescription = "Open note ${source.number}: ${source.title}" }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhaseLine(phase: AnswerPhase?, readingNotes: Int) {
+    val label = when (phase) {
+        AnswerPhase.SEARCHING, null -> "Searching your notes…"
+        AnswerPhase.READING -> if (readingNotes == 1) "Reading 1 note…" else "Reading $readingNotes notes…"
+        AnswerPhase.WRITING -> "Writing…"
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    ) {
+        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        Spacer(Modifier.width(Spacing.sm))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun InputBar(
+    text: String,
+    onTextChange: (String) -> Unit,
+    answering: Boolean,
+    onSend: () -> Unit,
+    onStop: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.md, vertical = Spacing.sm)
+    ) {
+        TextField(
+            value = text,
+            onValueChange = onTextChange,
+            placeholder = { Text("Ask about your notes") },
+            maxLines = 5,
+            shape = RoundedCornerShape(28.dp),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 56.dp)
+        )
+        Spacer(Modifier.width(Spacing.sm))
+        if (answering) {
+            FilledIconButton(
+                onClick = onStop,
+                modifier = Modifier.size(56.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            ) {
+                Icon(Icons.Filled.Stop, contentDescription = "Stop answering")
+            }
+        } else {
+            FilledIconButton(
+                onClick = onSend,
+                enabled = text.isNotBlank(),
+                modifier = Modifier.size(56.dp)
+            ) {
+                Icon(Icons.Filled.ArrowUpward, contentDescription = "Ask")
+            }
+        }
     }
 }

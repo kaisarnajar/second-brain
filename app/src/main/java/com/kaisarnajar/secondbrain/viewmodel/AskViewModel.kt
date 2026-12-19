@@ -1,0 +1,180 @@
+package com.kaisarnajar.secondbrain.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.kaisarnajar.secondbrain.ai.ModelManager
+import com.kaisarnajar.secondbrain.ai.llm.ChatTurn
+import com.kaisarnajar.secondbrain.ask.AskEvent
+import com.kaisarnajar.secondbrain.ask.AskRepository
+import com.kaisarnajar.secondbrain.ask.ChatRepository
+import com.kaisarnajar.secondbrain.ask.Reason
+import com.kaisarnajar.secondbrain.ask.SuggestedQuestions
+import com.kaisarnajar.secondbrain.data.repository.NoteRepository
+import com.kaisarnajar.secondbrain.data.local.ConversationSummary
+import com.kaisarnajar.secondbrain.data.local.SourceCodec
+import com.kaisarnajar.secondbrain.data.local.SourceRef
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+/** What the answer is doing right now. */
+enum class AnswerPhase { SEARCHING, READING, WRITING }
+
+data class ChatMessage(
+    val id: Long,
+    val fromUser: Boolean,
+    val text: String,
+    val sources: List<SourceRef> = emptyList(),
+    /** Still being written. */
+    val live: Boolean = false,
+    /** The user pressed Stop before it was finished. */
+    val stopped: Boolean = false,
+    val failed: Boolean = false
+)
+
+data class AskUiState(
+    val conversationId: Long? = null,
+    val messages: List<ChatMessage> = emptyList(),
+    val phase: AnswerPhase? = null,
+    /** How many notes the answer is reading, once known. */
+    val readingNotes: Int = 0
+) {
+    val answering: Boolean get() = phase != null
+}
+
+@HiltViewModel
+class AskViewModel @Inject constructor(
+    private val ask: AskRepository,
+    private val chats: ChatRepository,
+    models: ModelManager,
+    notes: NoteRepository
+) : ViewModel() {
+
+    /** Starter questions from the user's notes, shown on an empty chat. */
+    val suggestions: StateFlow<List<String>> = notes.getAllNotes()
+        .map { SuggestedQuestions.from(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _state = MutableStateFlow(AskUiState())
+    val state: StateFlow<AskUiState> = _state.asStateFlow()
+
+    /** False until a chat model is on the phone. */
+    val modelReady: StateFlow<Boolean> = models.statuses
+        .map { models.activeChatModel(null, it) != null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), models.activeChatModel(null) != null)
+
+    private var answering: Job? = null
+
+    /** Saved chats, newest first. */
+    val history: StateFlow<List<ConversationSummary>> = chats.conversations()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun delete(conversationId: Long) {
+        if (_state.value.conversationId == conversationId) newChat()
+        viewModelScope.launch { chats.delete(conversationId) }
+    }
+
+    fun send(question: String) {
+        val text = question.trim()
+        if (text.isEmpty() || _state.value.answering) return
+        answering = viewModelScope.launch {
+            val history = _state.value.messages.filter { !it.failed && it.text.isNotBlank() }
+                .map { ChatTurn(it.fromUser, it.text) }
+            val conversationId = _state.value.conversationId ?: chats.start(text)
+            val questionId = chats.addQuestion(conversationId, text)
+            val answerId = chats.addAnswer(conversationId)
+            _state.update {
+                it.copy(
+                    conversationId = conversationId,
+                    messages = it.messages + ChatMessage(questionId, true, text) + ChatMessage(answerId, false, "", live = true),
+                    phase = AnswerPhase.SEARCHING,
+                    readingNotes = 0
+                )
+            }
+
+            var sources = emptyList<SourceRef>()
+            var written = ""
+            try {
+                ask.ask(text, history).collect { event ->
+                    when (event) {
+                        AskEvent.Searching -> setPhase(AnswerPhase.SEARCHING)
+                        is AskEvent.Sources -> {
+                            sources = event.sources.map { SourceRef(it.number, it.noteId, it.title) }
+                            _state.update { it.copy(readingNotes = sources.size) }
+                        }
+                        AskEvent.Thinking -> setPhase(AnswerPhase.READING)
+                        is AskEvent.Answer -> {
+                            written = event.text
+                            setPhase(AnswerPhase.WRITING)
+                            updateAnswer(answerId) { it.copy(text = written) }
+                        }
+                        is AskEvent.Done -> {
+                            written = event.text
+                            updateAnswer(answerId) { it.copy(text = written, sources = sources, live = false) }
+                        }
+                        is AskEvent.Failed -> {
+                            written = if (event.reason == Reason.NO_CHAT_MODEL) NO_MODEL else FAILED
+                            updateAnswer(answerId) { it.copy(text = written, live = false, failed = true) }
+                        }
+                    }
+                }
+                chats.saveAnswer(answerId, written, sources)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Stopped: keep what was written so far.
+                updateAnswer(answerId) { it.copy(text = written, sources = sources, live = false, stopped = true) }
+                withContext(NonCancellable) { chats.saveAnswer(answerId, written, sources) }
+                throw e
+            } catch (e: Exception) {
+                updateAnswer(answerId) { it.copy(text = FAILED, live = false, failed = true) }
+                chats.saveAnswer(answerId, FAILED, emptyList())
+            } finally {
+                _state.update { it.copy(phase = null) }
+            }
+        }
+    }
+
+    /** Stops the answer being written. */
+    fun stop() {
+        answering?.cancel()
+    }
+
+    /** Starts a new, empty chat. */
+    fun newChat() {
+        stop()
+        _state.value = AskUiState()
+    }
+
+    /** Opens a saved chat. */
+    fun open(conversationId: Long) {
+        stop()
+        viewModelScope.launch {
+            val messages = chats.messages(conversationId).map {
+                ChatMessage(it.id, it.fromUser, it.text, SourceCodec.decode(it.sources))
+            }
+            _state.value = AskUiState(conversationId = conversationId, messages = messages)
+        }
+    }
+
+    private fun setPhase(phase: AnswerPhase) {
+        if (_state.value.phase != phase) _state.update { it.copy(phase = phase) }
+    }
+
+    private fun updateAnswer(id: Long, change: (ChatMessage) -> ChatMessage) {
+        _state.update { s -> s.copy(messages = s.messages.map { if (it.id == id) change(it) else it }) }
+    }
+
+    companion object {
+        const val NO_MODEL = "Ask needs the AI model. Set it up in Settings → AI models."
+        const val FAILED = "Something went wrong while answering. Please try again."
+    }
+}

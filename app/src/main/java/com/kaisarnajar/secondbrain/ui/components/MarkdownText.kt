@@ -34,22 +34,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.unit.em
+import com.kaisarnajar.secondbrain.util.Citations
 import androidx.compose.ui.unit.dp
 import com.kaisarnajar.secondbrain.util.Markdown
 
-/** Renders a note's Markdown as Compose text. */
+/**
+ * Renders a note's Markdown as Compose text. With [onCitation], citations like [1] in an
+ * answer are highlighted and tappable (only numbers in [citable]).
+ */
 @Composable
-fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
+fun MarkdownText(
+    markdown: String,
+    modifier: Modifier = Modifier,
+    citable: Set<Int> = emptySet(),
+    onCitation: ((Int) -> Unit)? = null
+) {
     val blocks = remember(markdown) { Markdown.parse(markdown) }
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val codeBackground = colors.surfaceVariant
+    val cites = onCitation?.let { CitationStyle(citable, colors.primary, it) }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         blocks.forEach { block ->
             when (block) {
                 is Markdown.Block.Heading -> Text(
-                    text = inline(block.text, colors.primary, codeBackground),
+                    text = inline(block.text, colors.primary, codeBackground, cites),
                     style = when (block.level) {
                         1 -> typography.headlineSmall
                         2 -> typography.titleLarge
@@ -58,7 +70,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 is Markdown.Block.Paragraph -> Text(
-                    text = inline(block.text, colors.primary, codeBackground),
+                    text = inline(block.text, colors.primary, codeBackground, cites),
                     style = typography.bodyLarge
                 )
                 is Markdown.Block.ListItem -> Row {
@@ -68,7 +80,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                         color = colors.primary,
                         modifier = Modifier.widthIn(min = 24.dp)
                     )
-                    Text(text = inline(block.text, colors.primary, codeBackground), style = typography.bodyLarge)
+                    Text(text = inline(block.text, colors.primary, codeBackground, cites), style = typography.bodyLarge)
                 }
                 is Markdown.Block.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
                     Box(
@@ -78,7 +90,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                             .background(colors.primary.copy(alpha = 0.6f))
                     )
                     Text(
-                        text = inline(block.text, colors.primary, codeBackground),
+                        text = inline(block.text, colors.primary, codeBackground, cites),
                         style = typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(start = 12.dp)
@@ -99,7 +111,14 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
     }
 }
 
-private fun inline(parts: List<Markdown.Inline>, linkColor: Color, codeBackground: Color): AnnotatedString =
+private class CitationStyle(val citable: Set<Int>, val color: Color, val onClick: (Int) -> Unit)
+
+private fun inline(
+    parts: List<Markdown.Inline>,
+    linkColor: Color,
+    codeBackground: Color,
+    cites: CitationStyle? = null
+): AnnotatedString =
     buildAnnotatedString {
         parts.forEach { part ->
             val style = SpanStyle(
@@ -115,8 +134,35 @@ private fun inline(parts: List<Markdown.Inline>, linkColor: Color, codeBackgroun
                         TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
                     )
                 ) { append(part.text) }
+            } else if (cites != null && !part.code) {
+                Citations.split(part.text).forEach { segment ->
+                    when (segment) {
+                        is Citations.Segment.Text -> withStyle(style) { append(segment.text) }
+                        is Citations.Segment.Cite -> appendCitation(segment, cites)
+                    }
+                }
             } else {
                 withStyle(style) { append(part.text) }
             }
         }
     }
+
+/** Each number becomes a small raised, bold, tappable mark: "[1, 2]" shows as "1,2". */
+private fun AnnotatedString.Builder.appendCitation(cite: Citations.Segment.Cite, style: CitationStyle) {
+    val known = cite.numbers.filter { it in style.citable }
+    if (known.isEmpty()) return // The model cited a note it wasn't given: leave it out.
+    // A hair space: barely visible, but keeps "1,850" and citation "1" from reading as "1,8501".
+    append("\u200A")
+    val mark = SpanStyle(
+        color = style.color,
+        fontWeight = FontWeight.Bold,
+        fontSize = 0.8.em,
+        baselineShift = BaselineShift(0.3f)
+    )
+    known.forEachIndexed { i, n ->
+        if (i > 0) withStyle(mark) { append(",") }
+        withLink(LinkAnnotation.Clickable("cite-$n", TextLinkStyles(mark)) { style.onClick(n) }) {
+            append(n.toString())
+        }
+    }
+}

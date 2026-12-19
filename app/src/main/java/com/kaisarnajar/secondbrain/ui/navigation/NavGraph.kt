@@ -7,6 +7,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -69,6 +71,7 @@ private val tabs = listOf(
     TopLevelTab(Screen.Settings, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SecondBrainNavGraph(
     navController: NavHostController = rememberNavController(),
@@ -79,7 +82,8 @@ fun SecondBrainNavGraph(
     val startDestination = remember { if (showWelcome) Screen.Welcome else Screen.NotesList }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val showBottomBar = tabs.any { it.route == currentDestination?.route }
+    // Hidden while typing, so text fields sit right above the keyboard.
+    val showBottomBar = tabs.any { it.route == currentDestination?.route } && !WindowInsets.isImeVisible
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -169,9 +173,20 @@ fun SecondBrainNavGraph(
                 ModelSetupScreen(onBack = { navController.popBackStack() })
             }
 
-            composable(Screen.Ask) { AskScreen() }
+            composable(Screen.Ask) {
+                AskScreen(
+                    onOpenModelSetup = { navController.navigate(Screen.ModelSetup) },
+                    onOpenNote = { id -> navController.navigate("${Screen.NoteEditor}?noteId=$id&isEdit=false") }
+                )
+            }
 
-            composable(Screen.Settings) { SettingsScreen() }
+            composable(Screen.Settings) {
+                SettingsScreen(
+                    onOpenModelSetup = { id ->
+                        navController.navigate("${Screen.ModelSetup}?${ModelSetupViewModel.ARG_MODEL_ID}=$id")
+                    }
+                )
+            }
 
             composable(
                 route = "${Screen.NoteEditor}?noteId={noteId}&isEdit={isEdit}",
@@ -200,7 +215,8 @@ fun SecondBrainNavGraph(
                     noteId = noteId,
                     initialIsEditing = isEditArg,
                     viewModel = notesViewModel,
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenNote = { id -> navController.navigate("${Screen.NoteEditor}?noteId=$id&isEdit=false") }
                 )
             }
         }

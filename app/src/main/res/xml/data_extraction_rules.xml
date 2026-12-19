@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AI models are gigabytes and can be downloaded again: keep them out of backups and transfers. -->
+<!--
+    Notes stay on this phone: nothing goes to cloud backup. Moving to a new phone with a cable or Wi-Fi transfer brings the
+    notes and settings along, but not the AI models, which are gigabytes and can be
+    downloaded again.
+-->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="file" path="models/" />
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="models/" />
