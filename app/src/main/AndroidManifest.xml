@@ -64,6 +64,7 @@
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
                 <data android:mimeType="application/vnd.oasis.opendocument.text" />
                 <data android:mimeType="application/rtf" />
+                <data android:mimeType="application/epub+zip" />
             </intent-filter>
             <intent-filter android:label="@string/share_label">
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
@@ -74,6 +75,7 @@
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
                 <data android:mimeType="application/vnd.oasis.opendocument.text" />
                 <data android:mimeType="application/rtf" />
+                <data android:mimeType="application/epub+zip" />
             </intent-filter>
         </activity>
         <!-- WorkManager's foreground service, used while a model downloads. -->

@@ -33,6 +33,12 @@ enum class OfficeKind(
         listOf("application/rtf", "text/rtf"),
         listOf("rtf"),
         RtfReader::read
+    ),
+    E_BOOK(
+        "E-book",
+        listOf("application/epub+zip"),
+        listOf("epub"),
+        EpubReader::read
     );
 
     fun read(input: InputStream): String = reader(input)
