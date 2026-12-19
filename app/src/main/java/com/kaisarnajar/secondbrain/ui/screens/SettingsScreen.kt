@@ -19,6 +19,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -26,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,17 +44,26 @@ import com.kaisarnajar.secondbrain.ui.components.SettingsDivider
 import com.kaisarnajar.secondbrain.ui.components.SettingsGroup
 import com.kaisarnajar.secondbrain.ui.components.SettingsRow
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
+import com.kaisarnajar.secondbrain.viewmodel.ModelsViewModel
 import com.kaisarnajar.secondbrain.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onOpenModelSetup: (String) -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+    modelsViewModel: ModelsViewModel = hiltViewModel()
+) {
     val themeMode by viewModel.themeMode.collectAsState()
     val wallpaperColors by viewModel.wallpaperColors.collectAsState()
     val context = LocalContext.current
     var showLicenses by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        modelsViewModel.messages.collect { snackbarHostState.showSnackbar(it) }
+    }
 
-    Scaffold { innerPadding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -60,6 +72,8 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         ) {
             ScreenHeader(title = "Settings", eyebrow = "Second Brain")
             Column(Modifier.padding(horizontal = Spacing.lg)) {
+                ModelsSection(modelsViewModel, onOpenModelSetup)
+
                 SettingsGroup("Appearance") {
                     SettingsRow(
                         icon = Icons.Outlined.Palette,

@@ -25,6 +25,7 @@ class SettingsRepository @Inject constructor(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
         val WELCOME_DONE = booleanPreferencesKey("welcome_done")
+        val CHAT_MODEL_ID = stringPreferencesKey("chat_model_id")
     }
 
     val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { prefs ->
@@ -38,6 +39,13 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setWelcomeDone() {
         context.settingsDataStore.edit { it[Keys.WELCOME_DONE] = true }
+    }
+
+    /** The chat model picked in Settings, or null to use the best one for this phone. */
+    val chatModelId: Flow<String?> = context.settingsDataStore.data.map { it[Keys.CHAT_MODEL_ID] }
+
+    suspend fun setChatModelId(id: String) {
+        context.settingsDataStore.edit { it[Keys.CHAT_MODEL_ID] = id }
     }
 
     suspend fun setWallpaperColors(enabled: Boolean) {

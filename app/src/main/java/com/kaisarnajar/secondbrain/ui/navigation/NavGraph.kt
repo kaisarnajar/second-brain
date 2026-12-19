@@ -171,7 +171,13 @@ fun SecondBrainNavGraph(
 
             composable(Screen.Ask) { AskScreen() }
 
-            composable(Screen.Settings) { SettingsScreen() }
+            composable(Screen.Settings) {
+                SettingsScreen(
+                    onOpenModelSetup = { id ->
+                        navController.navigate("${Screen.ModelSetup}?${ModelSetupViewModel.ARG_MODEL_ID}=$id")
+                    }
+                )
+            }
 
             composable(
                 route = "${Screen.NoteEditor}?noteId={noteId}&isEdit={isEdit}",
