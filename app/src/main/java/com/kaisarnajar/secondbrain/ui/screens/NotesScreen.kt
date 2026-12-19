@@ -82,6 +82,10 @@ import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.util.DateLabels
 import com.kaisarnajar.secondbrain.util.shareNote
 import com.kaisarnajar.secondbrain.viewmodel.ImportProgress
+import com.kaisarnajar.secondbrain.viewmodel.LargePdfChoice
+import com.kaisarnajar.secondbrain.viewmodel.LargePdfQuestion
+import com.kaisarnajar.secondbrain.util.DocumentParser
+import com.kaisarnajar.secondbrain.ui.components.AppDialog
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 import kotlinx.coroutines.launch
 
@@ -250,6 +254,47 @@ fun NotesScreen(
     }
 
     importProgress?.let { ImportingDialog(it) }
+    val largePdf by viewModel.largePdfQuestion.collectAsState()
+    largePdf?.let { LargePdfDialog(it, viewModel::answerLargePdf) }
+}
+
+/** Asks before reading a PDF so long it would take minutes and much battery. */
+@Composable
+private fun LargePdfDialog(question: LargePdfQuestion, onChoose: (LargePdfChoice) -> Unit) {
+    val first = DocumentParser.LARGE_PDF_PAGES
+    val single = question.pdfs.singleOrNull()
+    AppDialog(
+        onDismissRequest = { onChoose(LargePdfChoice.CANCEL) },
+        title = { Text(if (single != null) "A long PDF" else "Some long PDFs") },
+        text = {
+            Text(
+                if (single != null) {
+                    "“${single.name}” has ${single.pages} pages. Each page is read on this phone, about a second a page, " +
+                        "so all of it takes about ${minutes(single.pages)} and uses a lot of battery."
+                } else {
+                    question.pdfs.joinToString("\n") { "“${it.name}”: ${it.pages} pages" } +
+                        "\n\nEach page is read on this phone, about a second a page."
+                }
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onChoose(LargePdfChoice.FIRST_PAGES) }) { Text("First $first pages") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onChoose(LargePdfChoice.CANCEL) }) { Text("Cancel") }
+                TextButton(onClick = { onChoose(LargePdfChoice.ALL_PAGES) }) {
+                    Text(if (single != null) "All ${single.pages}" else "All pages")
+                }
+            }
+        }
+    )
+}
+
+/** About a second a page: "4 minutes". */
+private fun minutes(pages: Int): String {
+    val m = (pages + 59) / 60
+    return if (m == 1) "a minute" else "$m minutes"
 }
 
 @Composable
@@ -363,7 +408,7 @@ private fun ImportingDialog(progress: ImportProgress) {
     ) {
         Card(
             shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
         ) {
             Row(
                 modifier = Modifier.padding(Spacing.xl).fillMaxWidth(),
@@ -374,12 +419,12 @@ private fun ImportingDialog(progress: ImportProgress) {
                 Column {
                     Text(
                         if (progress.total == 1) "Reading your file" else "Reading file ${progress.current} of ${progress.total}",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleLarge
                     )
-                    Text(
-                        "Pulling out the text, on this phone",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Spacer(Modifier.height(Spacing.xs))
+                    AiLabel(
+                        if (progress.page != null && progress.pages != null) "OCR on device · page ${progress.page} of ${progress.pages}"
+                        else "Reading on device"
                     )
                 }
             }

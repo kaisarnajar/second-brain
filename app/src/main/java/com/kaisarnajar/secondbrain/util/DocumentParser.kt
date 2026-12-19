@@ -22,10 +22,34 @@ data class DocumentParseResult(
 
 object DocumentParser {
 
+    /** PDFs longer than this ask first: each page is read with OCR, about a second a page. */
+    const val LARGE_PDF_PAGES = 50
+
+    /** How many pages a PDF has, or null when [uri] isn't a readable PDF. */
+    suspend fun pdfPageCount(context: Context, uri: Uri): Int? = withContext(Dispatchers.IO) {
+        val name = getFileName(context, uri) ?: ""
+        val isPdf = context.contentResolver.getType(uri)?.lowercase() == "application/pdf" ||
+            getExtension(name).lowercase() == "pdf"
+        if (!isPdf) return@withContext null
+        runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { fd -> PdfRenderer(fd).use { it.pageCount } }
+        }.getOrNull()
+    }
+
+    /** "Imported the first 50 of 312 pages." added under a shortened PDF. */
+    fun partialNote(read: Int, total: Int): String = "_Imported the first $read of $total pages._"
+
     /**
      * Parses a local document or image Uri into a DocumentParseResult (title + extracted text content).
      */
-    suspend fun parseDocument(context: Context, uri: Uri): DocumentParseResult = withContext(Dispatchers.IO) {
+    suspend fun parseDocument(
+        context: Context,
+        uri: Uri,
+        /** Read at most this many pages of a PDF; null reads them all. */
+        maxPages: Int? = null,
+        /** Called as each PDF page is read: (page, pages to read). */
+        onPage: (Int, Int) -> Unit = { _, _ -> }
+    ): DocumentParseResult = withContext(Dispatchers.IO) {
         val fileName = getFileName(context, uri) ?: "Imported Note"
         val title = cleanTitle(fileName)
         val mimeType = context.contentResolver.getType(uri)?.lowercase() ?: ""
@@ -38,7 +62,7 @@ object DocumentParser {
                 ImageParser.extractTextFromUri(context, uri)
             }
             isPdf -> {
-                extractTextFromPdf(context, uri)
+                extractTextFromPdf(context, uri, maxPages, onPage)
             }
             else -> {
                 // Default text / markdown parser (.txt, .md, etc.)
@@ -74,7 +98,12 @@ object DocumentParser {
     /**
      * Extracts text from PDF by rendering each page with PdfRenderer and applying ML Kit OCR.
      */
-    private suspend fun extractTextFromPdf(context: Context, uri: Uri): String {
+    private suspend fun extractTextFromPdf(
+        context: Context,
+        uri: Uri,
+        maxPages: Int?,
+        onPage: (Int, Int) -> Unit
+    ): String {
         val pageTexts = mutableListOf<String>()
         var tempFile: File? = null
         var fileDescriptor: ParcelFileDescriptor? = null
@@ -93,7 +122,9 @@ object DocumentParser {
             pdfRenderer = PdfRenderer(fileDescriptor)
 
             val pageCount = pdfRenderer.pageCount
-            for (i in 0 until pageCount) {
+            val toRead = maxPages?.coerceAtMost(pageCount) ?: pageCount
+            for (i in 0 until toRead) {
+                onPage(i + 1, toRead)
                 val page = pdfRenderer.openPage(i)
                 val width = page.width * 2 // 2x scale for higher OCR clarity
                 val height = page.height * 2
@@ -111,6 +142,7 @@ object DocumentParser {
                     pageTexts.add("--- Page ${i + 1} ---\n$pageText")
                 }
             }
+            if (toRead < pageCount) pageTexts.add(partialNote(toRead, pageCount))
         } catch (e: Exception) {
             e.printStackTrace()
         } finally {

@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.data.local.NoteTags
 import com.kaisarnajar.secondbrain.data.repository.ImportRepository
+import com.kaisarnajar.secondbrain.data.repository.LargePdf
+import com.kaisarnajar.secondbrain.util.DocumentParser
 import com.kaisarnajar.secondbrain.data.repository.NoteRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -165,17 +167,42 @@ class NotesViewModel @Inject constructor(
     }
 
     /** Imports each file as its own note, then reports how it went through [importResults]. */
+    /** Long PDFs waiting for the user to choose how much to read. */
+    private val _largePdfQuestion = MutableStateFlow<LargePdfQuestion?>(null)
+    val largePdfQuestion: StateFlow<LargePdfQuestion?> = _largePdfQuestion.asStateFlow()
+
+    /** Imports [uris], first asking about any PDF long enough to take minutes to read. */
     fun importFiles(uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            var imported = 0
-            uris.forEachIndexed { index, uri ->
-                _importProgress.value = ImportProgress(current = index + 1, total = uris.size)
-                if (importRepository.importUri(uri) != null) imported++
-            }
-            _importProgress.value = null
-            _importResults.send(ImportResult(imported = imported, failed = uris.size - imported))
+            val large = importRepository.largePdfs(uris)
+            if (large.isEmpty()) runImport(uris, maxPdfPages = null)
+            else _largePdfQuestion.value = LargePdfQuestion(uris, large)
         }
+    }
+
+    /** The user's answer about long PDFs: read the first pages only, all of them, or nothing. */
+    fun answerLargePdf(choice: LargePdfChoice) {
+        val question = _largePdfQuestion.value ?: return
+        _largePdfQuestion.value = null
+        when (choice) {
+            LargePdfChoice.FIRST_PAGES -> viewModelScope.launch { runImport(question.uris, DocumentParser.LARGE_PDF_PAGES) }
+            LargePdfChoice.ALL_PAGES -> viewModelScope.launch { runImport(question.uris, null) }
+            LargePdfChoice.CANCEL -> Unit
+        }
+    }
+
+    private suspend fun runImport(uris: List<Uri>, maxPdfPages: Int?) {
+        var imported = 0
+        uris.forEachIndexed { index, uri ->
+            _importProgress.value = ImportProgress(current = index + 1, total = uris.size)
+            val id = importRepository.importUri(uri, maxPdfPages) { page, pages ->
+                _importProgress.value = ImportProgress(index + 1, uris.size, page, pages)
+            }
+            if (id != null) imported++
+        }
+        _importProgress.value = null
+        _importResults.send(ImportResult(imported = imported, failed = uris.size - imported))
     }
 
     fun importSharedText(subject: String?, text: String) {
@@ -287,7 +314,17 @@ class NotesViewModel @Inject constructor(
     }
 }
 
-data class ImportProgress(val current: Int, val total: Int)
+data class ImportProgress(
+    val current: Int,
+    val total: Int,
+    /** For a PDF: the page being read, and how many will be read. */
+    val page: Int? = null,
+    val pages: Int? = null
+)
+
+data class LargePdfQuestion(val uris: List<Uri>, val pdfs: List<LargePdf>)
+
+enum class LargePdfChoice { FIRST_PAGES, ALL_PAGES, CANCEL }
 
 data class ImportResult(val imported: Int, val failed: Int) {
     val message: String

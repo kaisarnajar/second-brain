@@ -18,8 +18,8 @@ class ImportRepository @Inject constructor(
     private val noteRepository: NoteRepository
 ) {
     /** Returns the new note's id, or null if nothing could be extracted. */
-    suspend fun importUri(uri: Uri): Long? {
-        val parsed = runCatching { DocumentParser.parseDocument(context, uri) }
+    suspend fun importUri(uri: Uri, maxPdfPages: Int? = null, onPage: (Int, Int) -> Unit = { _, _ -> }): Long? {
+        val parsed = runCatching { DocumentParser.parseDocument(context, uri, maxPdfPages, onPage) }
             .onFailure { Log.w(TAG, "Could not read $uri", it) }
             .getOrNull() ?: return null
         if (parsed.content.isBlank() && parsed.title.isBlank()) return null
@@ -31,6 +31,13 @@ class ImportRepository @Inject constructor(
                 timestamp = System.currentTimeMillis()
             )
         )
+    }
+
+    /** PDFs among [uris] longer than [DocumentParser.LARGE_PDF_PAGES], with their names and page counts. */
+    suspend fun largePdfs(uris: List<Uri>): List<LargePdf> = uris.mapNotNull { uri ->
+        val pages = DocumentParser.pdfPageCount(context, uri) ?: return@mapNotNull null
+        if (pages <= DocumentParser.LARGE_PDF_PAGES) return@mapNotNull null
+        LargePdf(DocumentParser.getFileName(context, uri) ?: "This PDF", pages)
     }
 
     /** Saves text shared from another app (a web link, a message, a selection) as a note. */
@@ -52,3 +59,6 @@ class ImportRepository @Inject constructor(
             listOf(fileName, kind).filter { it.isNotBlank() }.joinToString(" · ")
     }
 }
+
+/** A PDF long enough to ask about before reading it all. */
+data class LargePdf(val name: String, val pages: Int)
