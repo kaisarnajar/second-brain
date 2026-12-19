@@ -11,7 +11,8 @@ class SizesTest {
         assertEquals("2.5 GB", Sizes.format(2_481_831_936, Locale.US))
         assertEquals("203 GB", Sizes.format(203_200_000_000, Locale.US))
         assertEquals("179 MB", Sizes.format(179_132_472, Locale.US))
-        assertEquals("11 KB", Sizes.format(11_995, Locale.US))
+        assertEquals("12 KB", Sizes.format(11_995, Locale.US))
+        assertEquals("165 MB", Sizes.format(164_626_432, Locale.US))
         assertEquals("177 B", Sizes.format(177, Locale.US))
     }
 
