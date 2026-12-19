@@ -14,6 +14,7 @@ import com.kaisarnajar.secondbrain.ai.ModelRole
 import com.kaisarnajar.secondbrain.ai.ModelStatus
 import com.kaisarnajar.secondbrain.ai.download.DownloadState
 import com.kaisarnajar.secondbrain.ai.download.ModelDownloads
+import com.kaisarnajar.secondbrain.data.AttachmentStore
 import com.kaisarnajar.secondbrain.data.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -47,7 +48,9 @@ data class ModelsState(
     val chat: List<ModelRow>,
     val embedding: List<ModelRow>,
     val bytesUsed: Long,
-    val freeBytes: Long
+    val freeBytes: Long,
+    /** Space taken by originals kept with notes. */
+    val originalsBytes: Long = 0
 )
 
 /** A file being copied in, as a share of its size. */
@@ -60,7 +63,8 @@ class ModelsViewModel @Inject constructor(
     private val downloads: ModelDownloads,
     private val importer: ModelImporter,
     private val settings: SettingsRepository,
-    private val searchIndex: SearchIndex
+    private val searchIndex: SearchIndex,
+    attachments: AttachmentStore
 ) : ViewModel() {
 
     val indexStatus: StateFlow<IndexStatus?> = searchIndex.status
@@ -76,8 +80,8 @@ class ModelsViewModel @Inject constructor(
     private val downloadStates = combine(ModelCatalog.all.map { downloads.state(it) }) { it.toList() }
 
     val state: StateFlow<ModelsState> = combine(
-        models.statuses, downloadStates, settings.chatModelId
-    ) { statuses, downloadList, chatId ->
+        models.statuses, downloadStates, settings.chatModelId, attachments.observeTotalBytes()
+    ) { statuses, downloadList, chatId, originals ->
         val active = models.activeChatModel(chatId, statuses)
         val rows = ModelCatalog.all.mapIndexed { i, m ->
             ModelRow(
@@ -93,7 +97,8 @@ class ModelsViewModel @Inject constructor(
             chat = rows.filter { it.model.role == ModelRole.CHAT },
             embedding = rows.filter { it.model.role == ModelRole.EMBEDDING },
             bytesUsed = statuses.values.sumOf { it.bytesOnDisk },
-            freeBytes = models.freeBytes()
+            freeBytes = models.freeBytes(),
+            originalsBytes = originals
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), snapshot())
 

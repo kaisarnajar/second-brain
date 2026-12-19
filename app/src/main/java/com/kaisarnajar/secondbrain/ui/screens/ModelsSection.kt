@@ -125,7 +125,8 @@ fun ModelsSection(viewModel: ModelsViewModel, onOpenModelSetup: (String) -> Unit
             icon = Icons.Outlined.SdStorage,
             iconTint = MaterialTheme.colorScheme.secondary,
             title = "Storage",
-            description = "Models use ${Sizes.format(state.bytesUsed)} · ${Sizes.format(state.freeBytes)} free on this phone"
+            description = "Models use ${Sizes.format(state.bytesUsed)} · originals kept with notes " +
+                "${Sizes.format(state.originalsBytes)} · ${Sizes.format(state.freeBytes)} free on this phone"
         )
     }
 

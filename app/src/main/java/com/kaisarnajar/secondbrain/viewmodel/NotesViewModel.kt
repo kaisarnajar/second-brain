@@ -227,16 +227,21 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    /** Originals of recently deleted notes, kept until the app next starts so Undo can restore them. */
+    private val trashedOriginals = mutableMapOf<Long, List<AttachmentEntity>>()
+
     fun deleteNote(id: Long) {
         viewModelScope.launch {
+            trashedOriginals[id] = attachmentStore.trashForNote(id)
             repository.deleteNoteById(id)
         }
     }
 
-    /** Puts back a note removed with [deleteNote], keeping its id, pin and tags. */
+    /** Puts back a note removed with [deleteNote], keeping its id, pin, tags and originals. */
     fun restoreNote(note: NoteEntity) {
         viewModelScope.launch {
             repository.insertNote(note)
+            trashedOriginals.remove(note.id)?.let { attachmentStore.restoreForNote(note.id, it) }
         }
     }
 

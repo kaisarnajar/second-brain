@@ -14,11 +14,16 @@ import javax.inject.Singleton
 
 /** Keeps original files with their notes, in `files/attachments/<noteId>/`, private to the app. */
 @Singleton
-class AttachmentStore @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val dao: AttachmentDao
+class AttachmentStore(
+    private val context: Context,
+    private val dao: AttachmentDao,
+    /** The app's files folder; tests pass a folder of their own. */
+    private val baseDir: File
 ) {
-    private val root: File get() = File(context.filesDir, ROOT)
+    @Inject constructor(@ApplicationContext context: Context, dao: AttachmentDao) : this(context, dao, context.filesDir)
+
+    private val root: File get() = File(baseDir, ROOT)
+    private val trash: File get() = File(baseDir, TRASH)
 
     /** Copies [uri] in as an attachment of [noteId]. Returns null when the file can't be read. */
     suspend fun add(noteId: Long, uri: Uri, fileName: String, mimeType: String): AttachmentEntity? =
@@ -39,7 +44,7 @@ class AttachmentStore @Inject constructor(
                 fileName = fileName,
                 mimeType = mimeType,
                 sizeBytes = target.length(),
-                path = target.relativeTo(context.filesDir).path,
+                path = target.relativeTo(baseDir).path,
                 createdAt = System.currentTimeMillis()
             )
             row.copy(id = dao.insert(row))
@@ -49,21 +54,52 @@ class AttachmentStore @Inject constructor(
 
     fun observeTotalBytes(): Flow<Long> = dao.observeTotalBytes()
 
-    fun fileOf(attachment: AttachmentEntity): File = File(context.filesDir, attachment.path)
+    fun fileOf(attachment: AttachmentEntity): File = File(baseDir, attachment.path)
 
-    /** Removes a note's files; its rows go with the note. */
-    suspend fun deleteForNote(noteId: Long) = withContext(Dispatchers.IO) {
-        File(root, noteId.toString()).deleteRecursively()
+    /**
+     * Moves a note's originals aside before the note is deleted, so Undo can put them back.
+     * Returns their rows, which go with the note. The trash is emptied at the next start.
+     */
+    suspend fun trashForNote(noteId: Long): List<AttachmentEntity> = withContext(Dispatchers.IO) {
+        val rows = dao.forNote(noteId)
+        val dir = File(root, noteId.toString())
+        if (dir.exists()) {
+            val trashed = File(trash, noteId.toString())
+            trashed.deleteRecursively()
+            trash.mkdirs()
+            if (!dir.renameTo(trashed)) dir.deleteRecursively()
+        }
+        rows
+    }
+
+    /** Undo: brings back a trashed note's originals and their rows. */
+    suspend fun restoreForNote(noteId: Long, rows: List<AttachmentEntity>) = withContext(Dispatchers.IO) {
+        val trashed = File(trash, noteId.toString())
+        if (!trashed.exists()) return@withContext
+        val dir = File(root, noteId.toString())
+        dir.deleteRecursively()
+        root.mkdirs()
+        if (trashed.renameTo(dir)) rows.forEach { dao.insert(it) }
+    }
+
+    /** Deletes originals of notes that stayed deleted. */
+    suspend fun emptyTrash() = withContext(Dispatchers.IO) {
+        trash.deleteRecursively()
+        // Folders left by notes deleted some other way.
+        val live = dao.all().map { it.noteId.toString() }.toSet()
+        root.listFiles()?.filter { it.name !in live }?.forEach { it.deleteRecursively() }
     }
 
     /** Removes every attachment, files and rows. */
     suspend fun deleteAll() = withContext(Dispatchers.IO) {
         dao.deleteAll()
         root.deleteRecursively()
+        trash.deleteRecursively()
     }
 
     companion object {
         const val ROOT = "attachments"
+        private const val TRASH = "attachments-trash"
 
         /** Keeps letters, digits, dots, dashes and underscores, so a name can't leave its folder. */
         fun safeName(name: String): String =

@@ -16,13 +16,15 @@ class DataEraser @Inject constructor(
     private val chats: ConversationDao,
     private val models: ModelManager,
     private val llm: LlmEngine,
-    private val embedder: Embedder
+    private val embedder: Embedder,
+    private val attachments: AttachmentStore
 ) {
     fun modelBytes(): Long = models.bytesUsed()
 
     suspend fun eraseAll(includingModels: Boolean) {
         chats.deleteAll()
         chunks.deleteAll()
+        attachments.deleteAll()
         notes.deleteAll()
         if (includingModels) {
             // Let go of loaded models before deleting their files.

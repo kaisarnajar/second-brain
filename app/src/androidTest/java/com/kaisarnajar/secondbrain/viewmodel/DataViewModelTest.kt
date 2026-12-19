@@ -8,6 +8,7 @@ import com.kaisarnajar.secondbrain.data.local.AppDatabase
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.data.local.ConversationEntity
 import com.kaisarnajar.secondbrain.data.local.MessageEntity
+import com.kaisarnajar.secondbrain.data.AttachmentStore
 import com.kaisarnajar.secondbrain.data.DataEraser
 import com.kaisarnajar.secondbrain.ai.AndroidDeviceInfo
 import com.kaisarnajar.secondbrain.ai.ModelCatalog
@@ -39,6 +40,8 @@ class DataViewModelTest {
     private val target = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
     private val file = File(context.cacheDir, "backup-test.zip")
     private val modelsDir = File(context.cacheDir, "erase-test-models")
+    /** Stands in for the app's files folder, so the test never touches real originals. */
+    private val filesDir = File(context.cacheDir, "erase-test-files")
 
     private object NoLlm : LlmEngine {
         override fun isAvailable() = false
@@ -56,7 +59,10 @@ class DataViewModelTest {
     private fun viewModel(db: AppDatabase) = DataViewModel(
         context,
         db.noteDao(),
-        DataEraser(db.noteDao(), db.chunkDao(), db.conversationDao(), ModelManager(modelsDir, AndroidDeviceInfo(context)), NoLlm, NoEmbedder)
+        DataEraser(
+            db.noteDao(), db.chunkDao(), db.conversationDao(), ModelManager(modelsDir, AndroidDeviceInfo(context)), NoLlm, NoEmbedder,
+            AttachmentStore(context, db.attachmentDao(), filesDir)
+        )
     )
 
     @After
@@ -65,6 +71,7 @@ class DataViewModelTest {
         target.close()
         file.delete()
         modelsDir.deleteRecursively()
+        filesDir.deleteRecursively()
     }
 
     @Test
