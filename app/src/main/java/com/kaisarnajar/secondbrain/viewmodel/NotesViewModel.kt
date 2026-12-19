@@ -22,6 +22,8 @@ import kotlinx.coroutines.launch
 import com.kaisarnajar.secondbrain.search.IndexStatus
 import com.kaisarnajar.secondbrain.search.SearchIndex
 import com.kaisarnajar.secondbrain.search.Retriever
+import com.kaisarnajar.secondbrain.ai.ModelManager
+import com.kaisarnajar.secondbrain.ai.llm.NoteAi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -37,8 +39,32 @@ class NotesViewModel @Inject constructor(
     private val repository: NoteRepository,
     private val importRepository: ImportRepository,
     searchIndex: SearchIndex,
-    private val retriever: Retriever
+    private val retriever: Retriever,
+    private val noteAi: NoteAi,
+    models: ModelManager
 ) : ViewModel() {
+
+    /** True when a chat model is on the phone, so AI actions can be offered. */
+    val aiAvailable: StateFlow<Boolean> = models.statuses
+        .map { models.activeChatModel(null, it) != null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), models.activeChatModel(null) != null)
+
+    /** The summary so far; cancelling the collector stops the model. */
+    fun summarize(note: NoteEntity): Flow<String> = noteAi.summarize(note.title, note.content)
+
+    /** Puts a summary at the top of the note. */
+    fun addSummary(note: NoteEntity, summary: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            val current = repository.getNoteById(note.id) ?: return@launch
+            repository.updateNote(
+                current.copy(
+                    content = "## Summary\n${summary.trim()}\n\n---\n\n${current.content}",
+                    timestamp = System.currentTimeMillis()
+                )
+            )
+            onDone()
+        }
+    }
 
     /** Shown on the home screen while notes are being prepared for smart search. */
     val indexStatus: StateFlow<IndexStatus?> = searchIndex.status

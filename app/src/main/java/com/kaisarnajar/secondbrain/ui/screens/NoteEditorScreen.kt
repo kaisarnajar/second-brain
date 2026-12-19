@@ -39,6 +39,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.layout.width
+import kotlinx.coroutines.flow.Flow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.outlined.AutoAwesome
 import com.kaisarnajar.secondbrain.ui.components.SectionHeader
@@ -100,6 +112,8 @@ fun NoteEditorScreen(
     var content by remember { mutableStateOf(TextFieldValue("")) }
     var tags by remember { mutableStateOf(emptyList<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var summarizing by remember { mutableStateOf(false) }
+    val aiAvailable by viewModel.aiAvailable.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -161,7 +175,8 @@ fun NoteEditorScreen(
                     },
                     onShare = { shareNote(context, note!!) },
                     onDelete = { confirmDelete = true },
-                    onEdit = { isEditing = true }
+                    onEdit = { isEditing = true },
+                    onSummarize = if (aiAvailable && note!!.content.isNotBlank()) ({ summarizing = true }) else null
                 )
             }
         },
@@ -182,6 +197,17 @@ fun NoteEditorScreen(
         } else {
             note?.let { ReadingBody(it, related, onOpenNote, Modifier.padding(innerPadding)) }
         }
+    }
+
+    if (summarizing && note != null) {
+        SummarySheet(
+            summarize = { viewModel.summarize(note!!) },
+            onAdd = { summary ->
+                viewModel.addSummary(note!!, summary) { scope.launch { reload() } }
+                summarizing = false
+            },
+            onDismiss = { summarizing = false }
+        )
     }
 
     if (confirmDelete) {
@@ -302,7 +328,8 @@ private fun ReadingBar(
     onTogglePin: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onSummarize: (() -> Unit)?
 ) {
     BottomAppBar(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -327,6 +354,11 @@ private fun ReadingBar(
         }
         IconButton(onClick = onShare) { Icon(Icons.Outlined.Share, contentDescription = "Share") }
         IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = "Delete") }
+        if (onSummarize != null) {
+            IconButton(onClick = onSummarize) {
+                Icon(Icons.Outlined.AutoAwesome, contentDescription = "Summarize", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
         }
     )
 }
@@ -409,4 +441,69 @@ private fun FormattingToolbar(onAction: ((EditState) -> EditState) -> Unit) {
 @Composable
 private fun ToolButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) { Icon(icon, contentDescription = label) }
+}
+
+/** Writes a summary of the note on the phone; it can be copied or added to the note. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SummarySheet(
+    summarize: () -> Flow<String>,
+    onAdd: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var summary by remember { mutableStateOf("") }
+    var done by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    // Collecting stops when the sheet closes, which stops the model too.
+    LaunchedEffect(Unit) {
+        try {
+            summarize().collect { summary = it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+        }
+        done = true
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .padding(horizontal = Spacing.xl)
+                .padding(bottom = Spacing.xxl)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(Spacing.sm))
+                Text("Summary", style = MaterialTheme.typography.titleLarge)
+            }
+            Spacer(Modifier.height(Spacing.md))
+            when {
+                failed -> Text("Couldn't summarize this note. Please try again.", color = MaterialTheme.colorScheme.error)
+                summary.isEmpty() -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                ) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text("Reading your note…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                else -> MarkdownText(summary)
+            }
+            Spacer(Modifier.height(Spacing.lg))
+            Text(
+                "Written on this phone by Gemma. Check it before relying on it.",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.outline
+            )
+            if (done && !failed && summary.isNotBlank()) {
+                Spacer(Modifier.height(Spacing.lg))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Button(onClick = { onAdd(summary) }) { Text("Add to note") }
+                    OutlinedButton(onClick = { clipboard.setText(AnnotatedString(summary)) }) { Text("Copy") }
+                }
+            }
+        }
+    }
 }
