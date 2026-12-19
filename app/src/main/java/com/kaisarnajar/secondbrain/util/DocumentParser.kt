@@ -86,6 +86,8 @@ object DocumentParser {
                 val width = page.width * 2 // 2x scale for higher OCR clarity
                 val height = page.height * 2
                 val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                // PdfRenderer draws onto a transparent bitmap; OCR needs black text on white.
+                bitmap.eraseColor(android.graphics.Color.WHITE)
 
                 page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 page.close()
