@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -41,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kaisarnajar.secondbrain.data.settings.ThemeMode
+import com.kaisarnajar.secondbrain.ui.components.LocalDockInset
 import com.kaisarnajar.secondbrain.ui.components.ScreenHeader
 import com.kaisarnajar.secondbrain.ui.components.SettingsDivider
 import com.kaisarnajar.secondbrain.ui.components.SettingsGroup
@@ -70,7 +73,8 @@ fun SettingsScreen(
         dataViewModel.messages.collect { snackbarHostState.showSnackbar(it) }
     }
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
+    val dockInset = LocalDockInset.current
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = dockInset)) }) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -135,6 +139,7 @@ fun SettingsScreen(
                     )
                 }
             }
+            Spacer(Modifier.height(dockInset + Spacing.lg))
         }
     }
 

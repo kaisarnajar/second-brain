@@ -46,6 +46,12 @@ object Motion {
         slideInHorizontally(tween(LONG, easing = Decelerate)) { it / 5 } + fadeIn(tween(MEDIUM, easing = Decelerate))
     val pushExit: ExitTransition = fadeOut(tween(SHORT, easing = Accelerate))
 
+    /** The dock rises in from the bottom and sinks away. */
+    val dockEnter: EnterTransition =
+        androidx.compose.animation.slideInVertically(tween(MEDIUM, easing = Decelerate)) { it } + fadeIn(tween(MEDIUM))
+    val dockExit: ExitTransition =
+        androidx.compose.animation.slideOutVertically(tween(SHORT, easing = Accelerate)) { it } + fadeOut(tween(SHORT))
+
     /** Going back: the top screen slides away to the right. */
     val popEnter: EnterTransition = fadeIn(tween(MEDIUM, easing = Decelerate))
     val popExit: ExitTransition =

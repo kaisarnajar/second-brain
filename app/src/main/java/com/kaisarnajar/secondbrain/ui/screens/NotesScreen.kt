@@ -75,6 +75,7 @@ import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.search.IndexStatus
 import com.kaisarnajar.secondbrain.viewmodel.SearchMode
 import com.kaisarnajar.secondbrain.ui.components.EmptyState
+import com.kaisarnajar.secondbrain.ui.components.LocalDockInset
 import com.kaisarnajar.secondbrain.ui.components.NoteActionsSheet
 import com.kaisarnajar.secondbrain.ui.components.NoteCard
 import com.kaisarnajar.secondbrain.ui.components.ScreenHeader
@@ -137,21 +138,10 @@ fun NotesScreen(
     }
 
     val isFiltering = searchQuery.isNotBlank() || selectedTag != null
-    val fabExpanded by remember { derivedStateOf { gridState.firstVisibleItemIndex < 2 } }
+    val dockInset = LocalDockInset.current
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onNavigateToEditor(null, true) },
-                expanded = fabExpanded,
-                icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                text = { Text("New note") },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.semantics { contentDescription = "New note" }
-            )
-        }
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = dockInset)) }
     ) { innerPadding ->
         if (notes.isEmpty() && !isFiltering) {
             Column(Modifier.fillMaxSize().padding(innerPadding)) {
@@ -186,7 +176,7 @@ fun NotesScreen(
             columns = StaggeredGridCells.Fixed(2),
             state = gridState,
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = 96.dp),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = dockInset + Spacing.lg),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             verticalItemSpacing = Spacing.md
         ) {

@@ -1,7 +1,18 @@
 package com.kaisarnajar.secondbrain.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import com.kaisarnajar.secondbrain.ui.components.DockHeight
+import com.kaisarnajar.secondbrain.ui.components.DockItem
+import com.kaisarnajar.secondbrain.ui.components.FloatingDock
+import com.kaisarnajar.secondbrain.ui.components.LocalDockInset
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
@@ -13,18 +24,11 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -54,17 +58,10 @@ object Screen {
     const val ModelSetup = "model_setup"
 }
 
-private data class TopLevelTab(
-    val route: String,
-    val label: String,
-    val selectedIcon: ImageVector,
-    val icon: ImageVector
-)
-
 private val tabs = listOf(
-    TopLevelTab(Screen.NotesList, "Notes", Icons.Filled.Description, Icons.Outlined.Description),
-    TopLevelTab(Screen.Ask, "Ask", Icons.AutoMirrored.Filled.Chat, Icons.AutoMirrored.Outlined.Chat),
-    TopLevelTab(Screen.Settings, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
+    DockItem(Screen.NotesList, "Notes", Icons.Outlined.Description, Icons.Filled.Description),
+    DockItem(Screen.Ask, "Ask", Icons.AutoMirrored.Outlined.Chat, Icons.AutoMirrored.Filled.Chat),
+    DockItem(Screen.Settings, "Settings", Icons.Outlined.Settings, Icons.Filled.Settings)
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -81,39 +78,17 @@ fun SecondBrainNavGraph(
     // Hidden while typing, so text fields sit right above the keyboard.
     val showBottomBar = tabs.any { it.route == currentDestination?.route } && !WindowInsets.isImeVisible
 
+    val dockInset = if (showBottomBar) {
+        DockHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    } else {
+        0.dp
+    }
+
     Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = {
-            if (showBottomBar) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    tabs.forEach { tab ->
-                        val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null)
-                            },
-                            label = { Text(tab.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface
-                            )
-                        )
-                    }
-                }
-            }
-        }
+        contentWindowInsets = WindowInsets(0)
     ) { innerPadding ->
+      Box(Modifier.fillMaxSize()) {
+       CompositionLocalProvider(LocalDockInset provides dockInset) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
@@ -123,12 +98,7 @@ fun SecondBrainNavGraph(
             exitTransition = { Motion.tabExit },
             popEnterTransition = { Motion.popEnter },
             popExitTransition = { Motion.tabExit },
-            modifier = Modifier
-                .padding(innerPadding)
-                .then(
-                    if (showBottomBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars)
-                    else Modifier
-                )
+            modifier = Modifier.padding(innerPadding)
         ) {
             composable(Screen.NotesList) {
                 NotesScreen(
@@ -214,5 +184,30 @@ fun SecondBrainNavGraph(
                 )
             }
         }
+       }
+        AnimatedVisibility(
+            visible = showBottomBar,
+            enter = Motion.dockEnter,
+            exit = Motion.dockExit,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+        ) {
+            FloatingDock(
+                items = tabs,
+                selectedRoute = tabs.firstOrNull { tab ->
+                    currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                }?.route,
+                onSelect = { tab ->
+                    navController.navigate(tab.route) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                onNewNote = { navController.navigate("${Screen.NoteEditor}?isEdit=true") }
+            )
+        }
+      }
     }
 }

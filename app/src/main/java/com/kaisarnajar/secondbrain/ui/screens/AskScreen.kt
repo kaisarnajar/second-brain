@@ -90,6 +90,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kaisarnajar.secondbrain.ui.components.EmptyState
+import com.kaisarnajar.secondbrain.ui.components.LocalDockInset
 import com.kaisarnajar.secondbrain.ui.components.MarkdownText
 import com.kaisarnajar.secondbrain.ui.components.ScreenHeader
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
@@ -134,6 +135,7 @@ fun AskScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .imePadding()
+            .padding(bottom = LocalDockInset.current)
     ) {
         ScreenHeader(title = "Ask", eyebrow = "Answers from your notes") {
             if (history.isNotEmpty()) {
