@@ -32,6 +32,7 @@ fun InkButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
     content: @Composable RowScope.() -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -40,12 +41,12 @@ fun InkButton(
         enabled = enabled,
         interactionSource = interaction,
         shape = CircleShape,
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+        contentPadding = contentPadding,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.secondary,
             contentColor = MaterialTheme.colorScheme.onSecondary
         ),
-        modifier = modifier.heightIn(min = 52.dp).pressScale(interaction),
+        modifier = modifier.pressScale(interaction),
         content = content
     )
 }

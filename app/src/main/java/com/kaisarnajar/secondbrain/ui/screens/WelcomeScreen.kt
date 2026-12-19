@@ -110,7 +110,7 @@ fun WelcomeScreen(
             val needsSetup = !phone.installed && phone.enoughSpace
             InkButton(
                 onClick = { viewModel.finish { onContinue(needsSetup) } },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(56.dp)
             ) {
                 Text(if (needsSetup) "Set up AI" else "Get started", style = MaterialTheme.typography.titleMedium)
             }

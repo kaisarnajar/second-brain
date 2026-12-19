@@ -13,6 +13,9 @@ import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
+import androidx.compose.foundation.shape.CircleShape
+import com.kaisarnajar.secondbrain.ui.theme.TagTints
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -63,6 +66,12 @@ fun TagEditor(
                     trailingIcon = {
                         Icon(Icons.Default.Close, contentDescription = "Remove tag $tag", modifier = Modifier.size(16.dp))
                     },
+                    shape = CircleShape,
+                    border = null,
+                    colors = InputChipDefaults.inputChipColors(
+                        containerColor = TagTints.of(tag, isDarkTheme()),
+                        labelColor = MaterialTheme.colorScheme.onSurface
+                    ),
                     modifier = Modifier.align(Alignment.CenterVertically)
                 )
             } else {

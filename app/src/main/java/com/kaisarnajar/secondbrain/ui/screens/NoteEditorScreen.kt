@@ -59,7 +59,11 @@ import kotlinx.coroutines.flow.Flow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.outlined.AutoAwesome
 import com.kaisarnajar.secondbrain.ui.components.SectionHeader
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import com.kaisarnajar.secondbrain.ui.components.InkButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -169,7 +173,7 @@ fun NoteEditorScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    if (isEditing) Text(if (isNewNote) "New note" else "Edit note", style = MaterialTheme.typography.titleMedium)
+                    if (isEditing) AiLabel(if (isNewNote) "New note" else "Editing")
                 },
                 navigationIcon = {
                     IconButton(onClick = { if (isEditing) save() else onNavigateBack() }) {
@@ -198,7 +202,11 @@ fun NoteEditorScreen(
                         }
                     }
                     if (isEditing) {
-                        TextButton(onClick = save) { Text("Save") }
+                        InkButton(
+                            onClick = save,
+                            modifier = Modifier.padding(end = Spacing.md).heightIn(max = 40.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp)
+                        ) { Text("Save", style = MaterialTheme.typography.labelLarge) }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
@@ -482,9 +490,10 @@ private fun EditorBody(
 
 @Composable
 private fun FormattingToolbar(onAction: ((EditState) -> EditState) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        RowDivider()
         Row(
-            Modifier.padding(horizontal = Spacing.sm),
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             ToolButton(Icons.Filled.Title, "Heading") { onAction { MarkdownEditing.toggleLinePrefix(it, "## ") } }
@@ -499,7 +508,7 @@ private fun FormattingToolbar(onAction: ((EditState) -> EditState) -> Unit) {
 
 @Composable
 private fun ToolButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick) { Icon(icon, contentDescription = label) }
+    IconButton(onClick = onClick) { Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 /** Writes a summary of the note on the phone; it can be copied or added to the note. */
