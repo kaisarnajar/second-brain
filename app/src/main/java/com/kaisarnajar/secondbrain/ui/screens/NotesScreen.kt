@@ -213,7 +213,7 @@ fun NotesScreen(
                     SectionHeader("Pinned", icon = Icons.Filled.PushPin, count = pinnedNotes.size)
                 }
                 items(pinnedNotes, key = { it.id }) { note ->
-                    NoteGridItem(note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo)
+                    NoteGridItem(Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo)
                 }
             }
             if (otherNotes.isNotEmpty()) {
@@ -221,7 +221,7 @@ fun NotesScreen(
                     SectionHeader(if (pinnedNotes.isEmpty()) "All notes" else "Others", count = otherNotes.size)
                 }
                 items(otherNotes, key = { it.id }) { note ->
-                    NoteGridItem(note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo)
+                    NoteGridItem(Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo)
                 }
             }
         }
@@ -296,6 +296,7 @@ private fun TagFilterRow(tags: List<String>, selected: String?, onSelect: (Strin
 /** A card whose long-press opens the note actions sheet. */
 @Composable
 private fun NoteGridItem(
+    modifier: Modifier,
     note: NoteEntity,
     onNavigateToEditor: (Long?, Boolean) -> Unit,
     onTogglePin: (NoteEntity) -> Unit,
@@ -306,6 +307,7 @@ private fun NoteGridItem(
     val context = LocalContext.current
     NoteCard(
         note = note,
+        modifier = modifier,
         onClick = { onNavigateToEditor(note.id, false) },
         onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)

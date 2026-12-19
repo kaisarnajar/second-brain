@@ -1,5 +1,10 @@
 package com.kaisarnajar.secondbrain.ui.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.navigationBars
@@ -103,6 +108,12 @@ fun SecondBrainNavGraph(
         NavHost(
             navController = navController,
             startDestination = Screen.NotesList,
+            // Tabs cross-fade; a note slides in from the right and back out.
+            // Compose scales these with the system "animation speed" setting, so they turn off with "Remove animations".
+            enterTransition = { fadeIn(tween(220)) },
+            exitTransition = { fadeOut(tween(180)) },
+            popEnterTransition = { fadeIn(tween(220)) },
+            popExitTransition = { fadeOut(tween(180)) },
             modifier = Modifier
                 .padding(innerPadding)
                 .then(
@@ -129,6 +140,12 @@ fun SecondBrainNavGraph(
 
             composable(
                 route = "${Screen.NoteEditor}?noteId={noteId}&isEdit={isEdit}",
+                enterTransition = {
+                    slideInHorizontally(tween(300)) { it / 4 } + fadeIn(tween(300))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(tween(250)) { it / 4 } + fadeOut(tween(250))
+                },
                 arguments = listOf(
                     navArgument("noteId") {
                         type = NavType.LongType
