@@ -1,8 +1,8 @@
 package com.kaisarnajar.secondbrain.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,12 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -33,102 +31,98 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.data.local.tagList
+import com.kaisarnajar.secondbrain.ui.theme.AppType
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.util.DateLabels
 import com.kaisarnajar.secondbrain.util.Markdown
 
-/** A note in the grid: title, a plain-text preview, source, tags and a friendly date. */
+/**
+ * A note in the list, like a line in a notebook: date, serif title, two lines of preview, tags.
+ * [score] shows how close the note is to a search by meaning, from 0 to 1.
+ */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun NoteCard(
+fun NoteRow(
     note: NoteEntity,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
-    previewLines: Int = 6
+    score: Float? = null
 ) {
     val preview = remember(note.content) { Markdown.toPlainText(note.content) }
     val tags = note.tagList
+    val interaction = remember { MutableInteractionSource() }
 
-    Card(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .combinedClickable(
+                interactionSource = interaction,
+                indication = ripple(),
                 onClick = onClick,
                 onClickLabel = "Open note",
                 onLongClick = onLongClick,
                 onLongClickLabel = if (onLongClick != null) "More actions" else null
-            ),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = cardColor()),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            )
     ) {
-        Column(Modifier.padding(Spacing.lg)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    text = note.title.ifBlank { "Untitled" },
-                    style = MaterialTheme.typography.titleMedium.copy(hyphens = Hyphens.Auto),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+        Column(Modifier.padding(horizontal = Spacing.xs, vertical = 18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AiLabel(remember(note.timestamp) { DateLabels.relative(note.timestamp) })
                 if (note.pinned) {
-                    Spacer(Modifier.width(Spacing.xs))
+                    Spacer(Modifier.width(6.dp))
                     Icon(
                         Icons.Filled.PushPin,
                         contentDescription = "Pinned",
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                 }
-            }
-            if (preview.isNotBlank()) {
-                Spacer(Modifier.height(Spacing.sm))
-                Text(
-                    text = preview,
-                    // Long words like "Retrieval-Augmented" break with a hyphen, not mid-word.
-                    style = MaterialTheme.typography.bodyMedium.copy(hyphens = Hyphens.Auto),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = previewLines,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (note.source.isNotBlank()) {
-                Spacer(Modifier.height(Spacing.sm))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Outlined.AttachFile,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(14.dp)
+                Spacer(Modifier.weight(1f))
+                when {
+                    score != null -> AiLabel(
+                        "match %.2f".format(score),
+                        color = MaterialTheme.colorScheme.primary
                     )
-                    Text(
+                    note.source.isNotBlank() -> Text(
                         note.source,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = AppType.mono,
                         color = MaterialTheme.colorScheme.tertiary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = Spacing.md)
                     )
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = note.title.ifBlank { "Untitled" },
+                style = AppType.listTitle.copy(hyphens = Hyphens.Auto),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (preview.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = preview,
+                    style = MaterialTheme.typography.bodyMedium.copy(hyphens = Hyphens.Auto),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             if (tags.isNotEmpty()) {
                 Spacer(Modifier.height(Spacing.md))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
-                    maxLines = 2
+                    maxLines = 1
                 ) {
                     tags.take(4).forEach { TagChip(it) }
                 }
             }
-            Spacer(Modifier.height(Spacing.md))
-            Text(
-                text = remember(note.timestamp) { DateLabels.relative(note.timestamp) },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline
-            )
         }
+        RowDivider()
     }
 }
 

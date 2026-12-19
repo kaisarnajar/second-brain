@@ -15,16 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.NoteAdd
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -37,7 +34,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -55,7 +51,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,10 +69,12 @@ import androidx.compose.ui.window.DialogProperties
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.search.IndexStatus
 import com.kaisarnajar.secondbrain.viewmodel.SearchMode
+import com.kaisarnajar.secondbrain.ui.components.AiLabel
 import com.kaisarnajar.secondbrain.ui.components.EmptyState
+import com.kaisarnajar.secondbrain.ui.components.InkButton
 import com.kaisarnajar.secondbrain.ui.components.LocalDockInset
 import com.kaisarnajar.secondbrain.ui.components.NoteActionsSheet
-import com.kaisarnajar.secondbrain.ui.components.NoteCard
+import com.kaisarnajar.secondbrain.ui.components.NoteRow
 import com.kaisarnajar.secondbrain.ui.components.ScreenHeader
 import com.kaisarnajar.secondbrain.ui.components.SearchField
 import com.kaisarnajar.secondbrain.ui.components.SectionHeader
@@ -107,7 +104,7 @@ fun NotesScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val gridState = rememberLazyStaggeredGridState()
+    val listState = rememberLazyListState()
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -134,7 +131,7 @@ fun NotesScreen(
     // A new or edited note moves to the top; keep it in view.
     val firstNoteId = notes.firstOrNull()?.id
     LaunchedEffect(firstNoteId) {
-        if (firstNoteId != null) gridState.animateScrollToItem(0)
+        if (firstNoteId != null) listState.animateScrollToItem(0)
     }
 
     val isFiltering = searchQuery.isNotBlank() || selectedTag != null
@@ -152,13 +149,13 @@ fun NotesScreen(
                         title = "Your second brain is empty",
                         message = "Write a note or import a text file, PDF or photo. Everything stays on this phone."
                     ) {
-                        Button(onClick = { onNavigateToEditor(null, true) }) {
+                        InkButton(onClick = { onNavigateToEditor(null, true) }) {
                             Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(Spacing.sm))
                             Text("Write a note")
                         }
                         Spacer(Modifier.height(Spacing.sm))
-                        OutlinedButton(onClick = openImport) {
+                        OutlinedButton(onClick = openImport, shape = CircleShape) {
                             Icon(Icons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(Spacing.sm))
                             Text("Import a file")
@@ -172,20 +169,17 @@ fun NotesScreen(
 
         val (pinnedNotes, otherNotes) = notes.partition { it.pinned }
 
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(2),
-            state = gridState,
+        LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = dockInset + Spacing.lg),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            verticalItemSpacing = Spacing.md
+            contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, bottom = dockInset + Spacing.lg)
         ) {
-            item(key = "header", span = StaggeredGridItemSpan.FullLine) {
+            item(key = "header") {
                 Column {
                     HomeHeader(
                         onImport = openImport,
                         onAddSamples = viewModel::addMockData,
-                        startPadding = Spacing.xs
+                        startPadding = 0.dp
                     )
                     SearchField(
                         query = searchQuery,
@@ -205,7 +199,7 @@ fun NotesScreen(
 
             smartSearch?.let { smart ->
                 if (smart.notes.isEmpty() && !smart.loading) {
-                    item(key = "no_smart_results", span = StaggeredGridItemSpan.FullLine) {
+                    item(key = "no_smart_results") {
                         EmptyState(
                             icon = Icons.Outlined.SearchOff,
                             title = "Nothing close to that",
@@ -213,18 +207,21 @@ fun NotesScreen(
                         )
                     }
                 } else if (smart.notes.isNotEmpty()) {
-                    item(key = "header_best", span = StaggeredGridItemSpan.FullLine) {
+                    item(key = "header_best") {
                         SectionHeader("Best matches", icon = Icons.Outlined.AutoAwesome, count = smart.notes.size)
                     }
                     items(smart.notes, key = { it.id }) { note ->
-                        NoteGridItem(Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo)
+                        NoteGridItem(
+                            Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo,
+                            score = smart.scores[note.id]
+                        )
                     }
                 }
-                return@LazyVerticalStaggeredGrid
+                return@LazyColumn
             }
 
             if (notes.isEmpty()) {
-                item(key = "no_results", span = StaggeredGridItemSpan.FullLine) {
+                item(key = "no_results") {
                     EmptyState(
                         icon = Icons.Outlined.SearchOff,
                         title = "No matching notes",
@@ -234,7 +231,7 @@ fun NotesScreen(
             }
 
             if (pinnedNotes.isNotEmpty()) {
-                item(key = "header_pinned", span = StaggeredGridItemSpan.FullLine) {
+                item(key = "header_pinned") {
                     SectionHeader("Pinned", icon = Icons.Filled.PushPin, count = pinnedNotes.size)
                 }
                 items(pinnedNotes, key = { it.id }) { note ->
@@ -242,7 +239,7 @@ fun NotesScreen(
                 }
             }
             if (otherNotes.isNotEmpty()) {
-                item(key = "header_others", span = StaggeredGridItemSpan.FullLine) {
+                item(key = "header_others") {
                     SectionHeader(if (pinnedNotes.isEmpty()) "All notes" else "Others", count = otherNotes.size)
                 }
                 items(otherNotes, key = { it.id }) { note ->
@@ -298,10 +295,8 @@ private fun TagFilterRow(tags: List<String>, selected: String?, onSelect: (Strin
                 selected = selected == null,
                 onClick = { onSelect(null) },
                 label = { Text("All") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = inkChipColors(),
+                shape = CircleShape
             )
         }
         items(tags, key = { it }) { tag ->
@@ -309,30 +304,39 @@ private fun TagFilterRow(tags: List<String>, selected: String?, onSelect: (Strin
                 selected = selected == tag,
                 onClick = { onSelect(tag) },
                 label = { Text("#$tag") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = inkChipColors(),
+                shape = CircleShape
             )
         }
     }
 }
 
-/** A card whose long-press opens the note actions sheet. */
+/** Chips in the notebook style: ink when chosen, a hairline outline otherwise. */
+@Composable
+private fun inkChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.secondary,
+    selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondary,
+    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+)
+
+/** A note row whose long-press opens the note actions sheet. */
 @Composable
 private fun NoteGridItem(
     modifier: Modifier,
     note: NoteEntity,
     onNavigateToEditor: (Long?, Boolean) -> Unit,
     onTogglePin: (NoteEntity) -> Unit,
-    onDelete: (NoteEntity) -> Unit
+    onDelete: (NoteEntity) -> Unit,
+    score: Float? = null
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
-    NoteCard(
+    NoteRow(
         note = note,
         modifier = modifier,
+        score = score,
         onClick = { onNavigateToEditor(note.id, false) },
         onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -395,12 +399,16 @@ private fun SearchModeRow(mode: SearchMode, loading: Boolean, onChange: (SearchM
             selected = mode == SearchMode.SMART,
             onClick = { onChange(SearchMode.SMART) },
             label = { Text("By meaning") },
-            leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+            leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
+            colors = inkChipColors(),
+            shape = CircleShape
         )
         FilterChip(
             selected = mode == SearchMode.EXACT,
             onClick = { onChange(SearchMode.EXACT) },
-            label = { Text("Exact words") }
+            label = { Text("Exact words") },
+            colors = inkChipColors(),
+            shape = CircleShape
         )
         if (loading && mode == SearchMode.SMART) {
             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -414,11 +422,7 @@ private fun IndexingLine(status: IndexStatus?) {
     AnimatedVisibility(visible = status?.running == true && status.total > 0) {
         val s = status ?: return@AnimatedVisibility
         Column(Modifier.padding(top = Spacing.md, start = Spacing.xs, end = Spacing.xs)) {
-            Text(
-                "Preparing notes for smart search · ${s.done} of ${s.total}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            AiLabel("Indexing on device · ${s.done} of ${s.total}")
             Spacer(Modifier.height(Spacing.xs))
             LinearProgressIndicator(
                 progress = { if (s.total == 0) 0f else s.done.toFloat() / s.total },

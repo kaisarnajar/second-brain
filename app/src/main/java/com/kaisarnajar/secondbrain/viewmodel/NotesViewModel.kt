@@ -125,11 +125,13 @@ class NotesViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private var lastSmartNotes: List<NoteEntity> = emptyList()
+    private var lastScores: Map<Long, Float> = emptyMap()
 
     private fun smartResults(query: SmartQuery): Flow<SmartSearch> = flow {
-        emit(SmartSearch(query.text, loading = true, notes = lastSmartNotes))
+        emit(SmartSearch(query.text, loading = true, notes = lastSmartNotes, scores = lastScores))
         delay(SMART_SEARCH_DEBOUNCE_MS) // wait for typing to pause
         val ranked = runCatching { retriever.notes(query.text) }.getOrDefault(emptyList())
+        val scores = ranked.associate { it.noteId to it.score }
         emitAll(
             combine(
                 repository.observeNotes("", query.tag),
@@ -141,7 +143,8 @@ class NotesViewModel @Inject constructor(
                 (byMeaning + exact.filter { it.id !in ids })
             }.map { notes ->
                 lastSmartNotes = notes
-                SmartSearch(query.text, loading = false, notes = notes)
+                lastScores = scores
+                SmartSearch(query.text, loading = false, notes = notes, scores = scores)
             }
         )
     }
@@ -298,7 +301,13 @@ data class ImportResult(val imported: Int, val failed: Int) {
 
 enum class SearchMode { EXACT, SMART }
 
-data class SmartSearch(val query: String, val loading: Boolean, val notes: List<NoteEntity>)
+data class SmartSearch(
+    val query: String,
+    val loading: Boolean,
+    val notes: List<NoteEntity>,
+    /** How close each note found by meaning is, from 0 to 1. Notes found only by exact words have none. */
+    val scores: Map<Long, Float> = emptyMap()
+)
 
 private data class SmartQuery(val text: String, val tag: String?, val active: Boolean)
 
