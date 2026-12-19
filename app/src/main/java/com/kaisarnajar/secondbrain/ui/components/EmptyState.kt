@@ -1,6 +1,7 @@
 package com.kaisarnajar.secondbrain.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.kaisarnajar.secondbrain.ui.theme.Hairline
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 
 /** Friendly placeholder shown when a list or screen has nothing to show yet. */
@@ -37,19 +39,20 @@ fun EmptyState(
     ) {
         Box(
             modifier = Modifier
-                .size(88.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                .size(80.dp)
+                .border(Hairline, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(40.dp)
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(34.dp)
             )
         }
         Spacer(Modifier.height(Spacing.xl))
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(Spacing.sm))
         Text(
             message,

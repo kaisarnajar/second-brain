@@ -8,17 +8,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.kaisarnajar.secondbrain.ui.theme.TagTints
 
-/** Small read-only "#tag" pill used on cards. */
+/** Small read-only "#tag" pill, tinted so each tag is easy to spot. */
 @Composable
 fun TagChip(tag: String, modifier: Modifier = Modifier) {
     Text(
         text = "#$tag",
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         modifier = modifier
-            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .background(TagTints.of(tag, isDarkTheme()), CircleShape)
+            .padding(horizontal = 9.dp, vertical = 3.dp)
     )
 }

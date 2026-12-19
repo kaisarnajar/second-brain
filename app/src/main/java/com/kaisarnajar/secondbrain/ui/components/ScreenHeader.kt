@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kaisarnajar.secondbrain.ui.theme.AppType
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 
 /** Large page title used at the top of each tab, with an optional line above it and actions on the right. */
@@ -28,15 +29,15 @@ fun ScreenHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = startPadding, end = 0.dp, top = Spacing.lg, bottom = Spacing.md),
+            .padding(start = startPadding, end = Spacing.xs, top = Spacing.xl, bottom = Spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             if (eyebrow != null) {
                 Text(
-                    eyebrow,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    eyebrow.uppercase(),
+                    style = AppType.eyebrow,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Text(
@@ -44,7 +45,7 @@ fun ScreenHeader(
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier
-                    .padding(top = 2.dp)
+                    .padding(top = 6.dp)
                     .semantics { heading() }
             )
         }
