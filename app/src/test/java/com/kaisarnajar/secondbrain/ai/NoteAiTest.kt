@@ -36,7 +36,8 @@ class NoteAiTest {
         val llm = Llm(listOf("Title: Car brake ", "repair\nTags: car, Money"))
         val result = NoteAi(llm).suggestTitleAndTags("", "Brakes fixed", listOf("car"))
         assertEquals(TitleAndTags("Car brake repair", listOf("car", "money")), result)
-        assertTrue(llm.prompt.contains("Tags already used in my notes: car"))
+        assertTrue(llm.prompt.contains("Tags I use on other notes"))
+        assertTrue(llm.prompt.trimEnd().endsWith("car"))
     }
 
     @Test

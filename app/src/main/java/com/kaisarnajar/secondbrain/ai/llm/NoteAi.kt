@@ -26,9 +26,12 @@ class NoteAi @Inject constructor(private val llm: LlmEngine) {
         val answer = llm.generate(
             system = TITLE_RULES,
             prompt = buildString {
-                if (title.isNotBlank()) append("Current title: ").append(title).append("\n")
-                if (existingTags.isNotEmpty()) append("Tags already used in my notes: ").append(existingTags.take(30).joinToString(", ")).append("\n")
-                append("\nNote:\n").append(clip(content))
+                if (title.isNotBlank()) append("Current title: ").append(title).append("\n\n")
+                append("Note:\n").append(clip(content))
+                if (existingTags.isNotEmpty()) {
+                    append("\n\nTags I use on other notes (reuse one only if it clearly describes this note's topic): ")
+                    append(existingTags.take(30).joinToString(", "))
+                }
             },
             style = Style.BALANCED
         ).fold("") { acc, piece -> acc + piece }
@@ -53,8 +56,8 @@ class NoteAi @Inject constructor(private val llm: LlmEngine) {
             You suggest a short title and tags for the user's note.
             Reply in exactly this format and nothing else:
             Title: <a title of 2 to 6 words>
-            Tags: <1 to 3 lowercase single-word tags, comma separated>
-            Prefer tags the user already uses when they fit.
+            Tags: <1 to 3 lowercase single-word tags about the note's topic, comma separated>
+            Tags must describe what this note is about. Never add a tag just because the user has it elsewhere.
         """.trimIndent()
 
         /** Reads "Title: …" and "Tags: …" lines, tolerating Markdown and stray formatting. */

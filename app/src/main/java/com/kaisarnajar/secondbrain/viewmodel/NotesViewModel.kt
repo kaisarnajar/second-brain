@@ -24,6 +24,7 @@ import com.kaisarnajar.secondbrain.search.SearchIndex
 import com.kaisarnajar.secondbrain.search.Retriever
 import com.kaisarnajar.secondbrain.ai.ModelManager
 import com.kaisarnajar.secondbrain.ai.llm.NoteAi
+import com.kaisarnajar.secondbrain.ai.llm.TitleAndTags
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -51,6 +52,10 @@ class NotesViewModel @Inject constructor(
 
     /** The summary so far; cancelling the collector stops the model. */
     fun summarize(note: NoteEntity): Flow<String> = noteAi.summarize(note.title, note.content)
+
+    /** Asks Gemma for a title and tags, preferring tags already in use. */
+    suspend fun suggestTitleAndTags(title: String, content: String): TitleAndTags =
+        noteAi.suggestTitleAndTags(title, content, allTags.value)
 
     /** Puts a summary at the top of the note. */
     fun addSummary(note: NoteEntity, summary: String, onDone: () -> Unit) {

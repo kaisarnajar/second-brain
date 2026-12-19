@@ -39,6 +39,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import com.kaisarnajar.secondbrain.ai.llm.TitleAndTags
+import com.kaisarnajar.secondbrain.data.local.NoteTags
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.ModalBottomSheet
@@ -113,6 +117,8 @@ fun NoteEditorScreen(
     var tags by remember { mutableStateOf(emptyList<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
     var summarizing by remember { mutableStateOf(false) }
+    var suggesting by remember { mutableStateOf(false) }
+    var suggestion by remember { mutableStateOf<TitleAndTags?>(null) }
     val aiAvailable by viewModel.aiAvailable.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -158,6 +164,26 @@ fun NoteEditorScreen(
                     }
                 },
                 actions = {
+                    if (isEditing && aiAvailable && content.text.isNotBlank()) {
+                        if (suggesting) {
+                            CircularProgressIndicator(Modifier.padding(horizontal = 14.dp).size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            IconButton(onClick = {
+                                suggesting = true
+                                scope.launch {
+                                    suggestion = runCatching { viewModel.suggestTitleAndTags(title, content.text) }
+                                        .getOrDefault(TitleAndTags(null, emptyList()))
+                                    suggesting = false
+                                }
+                            }) {
+                                Icon(
+                                    Icons.Outlined.AutoAwesome,
+                                    contentDescription = "Suggest a title and tags",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
                     if (isEditing) {
                         TextButton(onClick = save) { Text("Save") }
                     }
@@ -197,6 +223,19 @@ fun NoteEditorScreen(
         } else {
             note?.let { ReadingBody(it, related, onOpenNote, Modifier.padding(innerPadding)) }
         }
+    }
+
+    suggestion?.let { suggested ->
+        SuggestionDialog(
+            suggestion = suggested,
+            currentTags = tags,
+            onApply = { newTitle, newTags ->
+                if (newTitle != null) title = newTitle
+                tags = (tags + newTags).map(NoteTags::normalize).distinct()
+                suggestion = null
+            },
+            onDismiss = { suggestion = null }
+        )
     }
 
     if (summarizing && note != null) {
@@ -506,4 +545,64 @@ private fun SummarySheet(
             }
         }
     }
+}
+
+/** Shows Gemma's title and tags; the user picks which to use. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SuggestionDialog(
+    suggestion: TitleAndTags,
+    currentTags: List<String>,
+    onApply: (title: String?, tags: List<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val newTags = suggestion.tags.filter { it !in currentTags }
+    var useTitle by remember { mutableStateOf(suggestion.title != null) }
+    var chosen by remember { mutableStateOf(newTags.toSet()) }
+    val empty = suggestion.title == null && newTags.isEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+        title = { Text(if (empty) "No suggestions" else "Suggestions") },
+        text = {
+            if (empty) {
+                Text("Gemma had nothing new to suggest for this note.")
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    suggestion.title?.let { suggested ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = useTitle, onCheckedChange = { useTitle = it })
+                            Column {
+                                Text("Title", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(suggested, style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                    }
+                    if (newTags.isNotEmpty()) {
+                        Text("Tags", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            newTags.forEach { tag ->
+                                FilterChip(
+                                    selected = tag in chosen,
+                                    onClick = { chosen = if (tag in chosen) chosen - tag else chosen + tag },
+                                    label = { Text("#$tag") }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (empty) {
+                TextButton(onClick = onDismiss) { Text("OK") }
+            } else {
+                TextButton(
+                    onClick = { onApply(suggestion.title.takeIf { useTitle }, newTags.filter { it in chosen }) },
+                    enabled = useTitle || chosen.isNotEmpty()
+                ) { Text("Use") }
+            }
+        },
+        dismissButton = { if (!empty) TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
