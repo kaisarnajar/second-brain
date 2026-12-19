@@ -1,42 +1,81 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.FormatQuote
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Title
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.data.local.tagList
 import com.kaisarnajar.secondbrain.ui.components.MarkdownText
+import com.kaisarnajar.secondbrain.ui.components.TagChip
 import com.kaisarnajar.secondbrain.ui.components.TagEditor
+import com.kaisarnajar.secondbrain.ui.theme.Spacing
+import com.kaisarnajar.secondbrain.util.DateLabels
+import com.kaisarnajar.secondbrain.util.EditState
+import com.kaisarnajar.secondbrain.util.MarkdownEditing
+import com.kaisarnajar.secondbrain.util.shareNote
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,160 +87,270 @@ fun NoteEditorScreen(
 ) {
     val isNewNote = noteId == null || noteId <= 0L
     var isEditing by remember { mutableStateOf(isNewNote || initialIsEditing) }
+    // Opened straight into editing (new note or "Edit" from the list): saving goes back.
+    val returnAfterSave = remember { isNewNote || initialIsEditing }
 
+    var note by remember { mutableStateOf<NoteEntity?>(null) }
     var title by remember { mutableStateOf("") }
-    var content by remember { mutableStateOf("") }
+    var content by remember { mutableStateOf(TextFieldValue("")) }
     var tags by remember { mutableStateOf(emptyList<String>()) }
-    var isLoaded by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
-    LaunchedEffect(noteId) {
-        if (!isNewNote && !isLoaded) {
-            val existingNote = viewModel.getNoteById(noteId!!)
-            if (existingNote != null) {
-                title = existingNote.title
-                content = existingNote.content
-                tags = existingNote.tagList
-            }
-            isLoaded = true
+    suspend fun reload() {
+        if (isNewNote) return
+        viewModel.getNoteById(noteId!!)?.let {
+            note = it
+            title = it.title
+            content = TextFieldValue(it.content)
+            tags = it.tagList
         }
     }
+    LaunchedEffect(noteId) { reload() }
 
-    val handleSave = {
-        if (isEditing) {
-            viewModel.saveNote(
-                id = noteId ?: 0L,
-                title = title,
-                content = content,
-                tags = tags,
-                onComplete = onNavigateBack
-            )
-        } else {
-            onNavigateBack()
-        }
+    val save: () -> Unit = {
+        viewModel.saveNote(
+            id = noteId ?: 0L,
+            title = title,
+            content = content.text,
+            tags = tags,
+            onComplete = {
+                if (returnAfterSave) onNavigateBack()
+                else scope.launch { reload(); isEditing = false }
+            }
+        )
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = when {
-                            isNewNote -> "New Note"
-                            isEditing -> "Edit Note"
-                            else -> "View Note"
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (isEditing) Text(if (isNewNote) "New note" else "Edit note", style = MaterialTheme.typography.titleMedium)
                 },
                 navigationIcon = {
-                    IconButton(onClick = { handleSave() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
+                    IconButton(onClick = { if (isEditing) save() else onNavigateBack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
                     if (isEditing) {
-                        IconButton(onClick = { handleSave() }) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = "Save Note",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        TextButton(onClick = save) { Text("Save") }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-        ) {
-            // Title Input
-            OutlinedTextField(
-                value = title,
-                onValueChange = { if (isEditing) title = it },
-                readOnly = !isEditing,
-                placeholder = {
-                    Text(
-                        text = "Title",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                },
-                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
-                    disabledBorderColor = Color.Transparent
-                )
-            )
-
-            if (isEditing || tags.isNotEmpty()) {
-                TagEditor(
-                    tags = tags,
-                    editable = isEditing,
-                    onTagsChange = { tags = it },
-                    modifier = Modifier.padding(horizontal = 16.dp)
+        },
+        bottomBar = {
+            if (!isEditing && note != null) {
+                ReadingBar(
+                    pinned = note!!.pinned,
+                    onTogglePin = {
+                        viewModel.togglePinned(note!!)
+                        note = note!!.copy(pinned = !note!!.pinned)
+                    },
+                    onShare = { shareNote(context, note!!) },
+                    onDelete = { confirmDelete = true },
+                    onEdit = { isEditing = true }
                 )
             }
+        },
+    ) { innerPadding ->
+        if (isEditing) {
+            EditorBody(
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+                    .imePadding(),
+                title = title,
+                onTitleChange = { title = it },
+                tags = tags,
+                onTagsChange = { tags = it },
+                content = content,
+                onContentChange = { content = it }
+            )
+        } else {
+            note?.let { ReadingBody(it, Modifier.padding(innerPadding)) }
+        }
+    }
 
-            Spacer(modifier = Modifier.height(8.dp))
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this note?") },
+            text = { Text("\"${note?.title?.ifBlank { "Untitled" }}\" will be removed from this phone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    note?.let { viewModel.deleteNote(it.id) }
+                    onNavigateBack()
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+        )
+    }
+}
 
-            if (isEditing) {
-                OutlinedTextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    placeholder = {
-                        Text(
-                            text = "Start typing your note here... (Markdown supported)",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                    },
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        disabledBorderColor = Color.Transparent
-                    )
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReadingBody(note: NoteEntity, modifier: Modifier = Modifier) {
+    SelectionContainer(modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.screen)
+                .padding(bottom = 120.dp)
+        ) {
+            Text(note.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(Spacing.sm))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Edited " + remember(note.timestamp) { DateLabels.relative(note.timestamp) }.replaceFirstChar { it.lowercase() },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            } else {
-                SelectionContainer(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    if (content.isBlank()) {
-                        Text(
-                            "No content",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    } else {
-                        MarkdownText(
-                            markdown = content,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp)
-                        )
-                    }
+                if (note.source.isNotBlank()) {
+                    Text("  ·  ", color = MaterialTheme.colorScheme.outline)
+                    Icon(
+                        Icons.Outlined.AttachFile,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(note.source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                 }
+            }
+            val tags = note.tagList
+            if (tags.isNotEmpty()) {
+                Spacer(Modifier.height(Spacing.md))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tags.forEach { TagChip(it) }
+                }
+            }
+            HorizontalDivider(
+                Modifier.padding(vertical = Spacing.lg),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            if (note.content.isBlank()) {
+                Text("This note is empty.", color = MaterialTheme.colorScheme.outline)
+            } else {
+                MarkdownText(note.content)
             }
         }
     }
 }
 
+@Composable
+private fun ReadingBar(
+    pinned: Boolean,
+    onTogglePin: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+    onEdit: () -> Unit
+) {
+    BottomAppBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onEdit,
+                icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                text = { Text("Edit") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
+                modifier = Modifier.semantics { contentDescription = "Edit note" }
+            )
+        },
+        actions = {
+        IconButton(onClick = onTogglePin) {
+            Icon(
+                if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                contentDescription = if (pinned) "Unpin" else "Pin",
+                tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(onClick = onShare) { Icon(Icons.Outlined.Share, contentDescription = "Share") }
+        IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = "Delete") }
+        }
+    )
+}
+
+@Composable
+private fun EditorBody(
+    title: String,
+    onTitleChange: (String) -> Unit,
+    tags: List<String>,
+    onTagsChange: (List<String>) -> Unit,
+    content: TextFieldValue,
+    onContentChange: (TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val plain = TextFieldDefaults.colors(
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent
+    )
+    Column(modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.sm)
+        ) {
+            TextField(
+                value = title,
+                onValueChange = onTitleChange,
+                placeholder = { Text("Title", style = MaterialTheme.typography.headlineMedium) },
+                textStyle = MaterialTheme.typography.headlineMedium,
+                colors = plain,
+                modifier = Modifier.fillMaxWidth()
+            )
+            TagEditor(
+                tags = tags,
+                editable = true,
+                onTagsChange = onTagsChange,
+                modifier = Modifier.padding(horizontal = Spacing.lg)
+            )
+            TextField(
+                value = content,
+                onValueChange = onContentChange,
+                placeholder = {
+                    Text("Start writing… Markdown works: # heading, - list, **bold**", style = MaterialTheme.typography.bodyLarge)
+                },
+                textStyle = MaterialTheme.typography.bodyLarge,
+                colors = plain,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        FormattingToolbar(
+            onAction = { transform ->
+                val sel = content.selection
+                val result = transform(EditState(content.text, sel.min, sel.max))
+                onContentChange(TextFieldValue(result.text, TextRange(result.start, result.end)))
+            }
+        )
+    }
+}
+
+@Composable
+private fun FormattingToolbar(onAction: ((EditState) -> EditState) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(horizontal = Spacing.sm),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            ToolButton(Icons.Filled.Title, "Heading") { onAction { MarkdownEditing.toggleLinePrefix(it, "## ") } }
+            ToolButton(Icons.Filled.FormatBold, "Bold") { onAction { MarkdownEditing.toggleWrap(it, "**") } }
+            ToolButton(Icons.Filled.FormatItalic, "Italic") { onAction { MarkdownEditing.toggleWrap(it, "*") } }
+            ToolButton(Icons.AutoMirrored.Filled.FormatListBulleted, "Bulleted list") { onAction { MarkdownEditing.toggleLinePrefix(it, "- ") } }
+            ToolButton(Icons.Filled.FormatListNumbered, "Numbered list") { onAction { MarkdownEditing.toggleLinePrefix(it, "1. ") } }
+            ToolButton(Icons.Filled.FormatQuote, "Quote") { onAction { MarkdownEditing.toggleLinePrefix(it, "> ") } }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick) { Icon(icon, contentDescription = label) }
+}
