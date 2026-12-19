@@ -89,7 +89,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.kaisarnajar.secondbrain.ui.components.AiLabel
 import com.kaisarnajar.secondbrain.ui.components.EmptyState
+import com.kaisarnajar.secondbrain.ui.components.InkButton
+import com.kaisarnajar.secondbrain.ui.components.RowDivider
+import com.kaisarnajar.secondbrain.ui.theme.AppType
+import com.kaisarnajar.secondbrain.ui.theme.Hairline
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import com.kaisarnajar.secondbrain.ui.components.LocalDockInset
 import com.kaisarnajar.secondbrain.ui.components.MarkdownText
 import com.kaisarnajar.secondbrain.ui.components.ScreenHeader
@@ -158,7 +167,7 @@ fun AskScreen(
                     message = "Ask runs Gemma right on this phone, so your notes never leave it. It's a one-time download.",
                     modifier = Modifier.align(Alignment.Center)
                 ) {
-                    Button(onClick = onOpenModelSetup) { Text("Set up AI") }
+                    InkButton(onClick = onOpenModelSetup) { Text("Set up AI") }
                 }
                 state.messages.isEmpty() -> EmptyState(
                     icon = Icons.AutoMirrored.Outlined.Chat,
@@ -235,22 +244,18 @@ private fun Messages(state: AskUiState, onOpenNote: (Long) -> Unit) {
     }
 }
 
+/** The question, set like a heading in a notebook. */
 @Composable
 private fun Question(text: String) {
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) { contentDescription = "You asked: $text" },
-        horizontalArrangement = Arrangement.End
+            .padding(top = Spacing.md)
+            .semantics(mergeDescendants = true) { contentDescription = "You asked: $text" }
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 6.dp),
-            modifier = Modifier.widthIn(max = 300.dp)
-        ) {
-            Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md))
-        }
+        AiLabel("You asked")
+        Spacer(Modifier.height(6.dp))
+        Text(text, style = MaterialTheme.typography.headlineSmall)
     }
 }
 
@@ -262,10 +267,13 @@ private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int,
                 Icons.Outlined.AutoAwesome,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(14.dp)
             )
             Spacer(Modifier.width(6.dp))
-            Text("Second Brain", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            AiLabel(
+                listOfNotNull("Gemma", "on device", message.seconds?.let { "%.1f s".format(it) }).joinToString(" · "),
+                color = MaterialTheme.colorScheme.primary
+            )
         }
         Spacer(Modifier.size(Spacing.sm))
         AnimatedContent(targetState = message.text.isEmpty() && phase != null, label = "answer") { waiting ->
@@ -280,7 +288,8 @@ private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int,
                         MarkdownText(
                             message.text,
                             citable = byNumber.keys,
-                            onCitation = { n -> byNumber[n]?.let { onOpenNote(it.noteId) } }
+                            onCitation = { n -> byNumber[n]?.let { onOpenNote(it.noteId) } },
+                            bodyStyle = AppType.reading.copy(fontSize = 17.sp, lineHeight = 27.sp)
                         )
                         if (!message.live) SourceChips(message, onOpenNote)
                     }
@@ -302,37 +311,29 @@ private fun Answer(message: ChatMessage, phase: AnswerPhase?, readingNotes: Int,
 @Composable
 private fun Suggestions(questions: List<String>, onAsk: (String) -> Unit) {
     if (questions.isEmpty()) return
-    Column(
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        modifier = Modifier.padding(top = Spacing.md)
-    ) {
-        Text(
-            "Try asking",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
+    Column(Modifier.fillMaxWidth().padding(top = Spacing.md)) {
+        Text("TRY ASKING", style = AppType.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(Spacing.sm))
+        RowDivider()
         questions.forEach { question ->
-            Surface(
-                onClick = { onAsk(question) },
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Ask") { onAsk(question) }) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)
+                    modifier = Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.md)
                 ) {
+                    Text(
+                        question,
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp),
+                        modifier = Modifier.weight(1f)
+                    )
                     Icon(
-                        Icons.Outlined.AutoAwesome,
+                        Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.padding(start = Spacing.md).size(18.dp)
                     )
-                    Spacer(Modifier.width(Spacing.md))
-                    Text(question, style = MaterialTheme.typography.bodyMedium)
                 }
+                RowDivider()
             }
         }
     }
@@ -393,8 +394,7 @@ private fun HistorySheet(
     }
 }
 
-/** The notes an answer cited; tap one to open it. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The notes an answer cited, as numbered rows; tap one to open it. */
 @Composable
 private fun SourceChips(message: ChatMessage, onOpenNote: (Long) -> Unit) {
     val cited = remember(message.text, message.sources) {
@@ -402,36 +402,37 @@ private fun SourceChips(message: ChatMessage, onOpenNote: (Long) -> Unit) {
         message.sources.filter { it.number in used }.sortedBy { it.number }
     }
     if (cited.isEmpty()) return
-    Column(Modifier.padding(top = Spacing.md)) {
-        Text(
-            "From your notes",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.size(Spacing.xs))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            cited.forEach { source ->
-                AssistChip(
-                    onClick = { onOpenNote(source.noteId) },
-                    label = { Text(source.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(20.dp)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                        ) {
-                            Text(
-                                source.number.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .widthIn(max = 280.dp)
-                        .semantics { contentDescription = "Open note ${source.number}: ${source.title}" }
-                )
+    Column(Modifier.padding(top = Spacing.lg)) {
+        Text("FROM YOUR NOTES", style = AppType.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(Spacing.xs))
+        RowDivider()
+        cited.forEach { source ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenNote(source.noteId) }
+                    .semantics(mergeDescendants = true) { contentDescription = "Open note ${source.number}: ${source.title}" }
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.md)
+                ) {
+                    AiLabel("[${source.number}]", Modifier.width(36.dp), color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        source.title,
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                RowDivider()
             }
         }
     }
@@ -448,9 +449,9 @@ private fun PhaseLine(phase: AnswerPhase?, readingNotes: Int) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     ) {
-        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.5.dp)
         Spacer(Modifier.width(Spacing.sm))
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AiLabel(label)
     }
 }
 
@@ -480,14 +481,15 @@ private fun InputBar(
             shape = RoundedCornerShape(28.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent
             ),
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = 56.dp)
+                .border(Hairline, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(28.dp))
         )
         Spacer(Modifier.width(Spacing.sm))
         if (answering) {
@@ -517,8 +519,8 @@ private fun InputBar(
                 onClick = onMic,
                 modifier = Modifier.size(56.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = MaterialTheme.colorScheme.onSecondary
                 )
             ) {
                 Icon(Icons.Outlined.Mic, contentDescription = "Ask by voice")
@@ -527,7 +529,11 @@ private fun InputBar(
             FilledIconButton(
                 onClick = onSend,
                 enabled = text.isNotBlank(),
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier.size(56.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = MaterialTheme.colorScheme.onSecondary
+                )
             ) {
                 Icon(Icons.Filled.ArrowUpward, contentDescription = "Ask")
             }

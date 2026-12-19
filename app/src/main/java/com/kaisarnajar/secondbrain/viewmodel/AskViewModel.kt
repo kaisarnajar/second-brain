@@ -39,7 +39,9 @@ data class ChatMessage(
     val live: Boolean = false,
     /** The user pressed Stop before it was finished. */
     val stopped: Boolean = false,
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    /** How long the answer took on the phone, for answers given in this session. */
+    val seconds: Float? = null
 )
 
 data class AskUiState(
@@ -88,6 +90,7 @@ class AskViewModel @Inject constructor(
         val text = question.trim()
         if (text.isEmpty() || _state.value.answering) return
         answering = viewModelScope.launch {
+            val started = android.os.SystemClock.elapsedRealtime()
             val history = _state.value.messages.filter { !it.failed && it.text.isNotBlank() }
                 .map { ChatTurn(it.fromUser, it.text) }
             val conversationId = _state.value.conversationId ?: chats.start(text)
@@ -120,7 +123,8 @@ class AskViewModel @Inject constructor(
                         }
                         is AskEvent.Done -> {
                             written = event.text
-                            updateAnswer(answerId) { it.copy(text = written, sources = sources, live = false) }
+                            val seconds = (android.os.SystemClock.elapsedRealtime() - started) / 1000f
+                            updateAnswer(answerId) { it.copy(text = written, sources = sources, live = false, seconds = seconds) }
                         }
                         is AskEvent.Failed -> {
                             written = if (event.reason == Reason.NO_CHAT_MODEL) NO_MODEL else FAILED
