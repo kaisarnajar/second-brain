@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 
@@ -19,12 +20,13 @@ fun ScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
     eyebrow: String? = null,
+    startPadding: Dp = Spacing.screen,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = Spacing.screen, end = Spacing.sm, top = Spacing.lg, bottom = Spacing.md),
+            .padding(start = startPadding, end = 0.dp, top = Spacing.lg, bottom = Spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
