@@ -6,6 +6,7 @@ Runtime: **LiteRT-LM** for the chat model, LiteRT / MediaPipe Text Embedder for 
 
 Rules for every commit:
 - One idea per commit, small enough to read in a few minutes.
+- Pushed to `origin/feature/on-device-rag` right after it is made.
 - The app builds and unit tests pass after every commit.
 - No "Co-Authored-By" or AI lines in commit messages.
 - "Test" says how I check it: unit tests, and/or install on the A56 and check by hand with screenshots.
@@ -69,6 +70,34 @@ Rules for every commit:
 **13. Share into Second Brain from other apps**
 - `ACTION_SEND` / `ACTION_SEND_MULTIPLE` for text, PDF and images, reusing the import pipeline.
 - Test: share a web page link text and a screenshot from Gallery on the A56.
+
+## Phase 1.5 — UI redesign (7 commits, added after review)
+
+The first screens worked but did not look good enough, so the whole app gets a new look
+before more screens are built. Later phases (Ask, Settings, Models) use this design.
+
+**UI-1. Design system**
+- Own brand color palette for light and dark; wallpaper (dynamic) colors become an option in Settings.
+- Bundled font, consistent shapes and spacing tokens.
+
+**UI-2. Shared components**
+- Top bar, search field, section header, empty state and note card, built once and reused everywhere.
+
+**UI-3. Notes home redesign**
+- Large title with greeting, 2-column card grid, tag chips; Import and Sample notes move into a menu; labeled "New note" button.
+- Screenshots shared for review before continuing.
+
+**UI-4. Cleaner note cards**
+- Pin/Edit/Delete icons leave the card; long-press menu; swipe to delete (with Undo).
+
+**UI-5. Note screen redesign**
+- Reading layout with date/source/tags line, bottom bar (Edit, Pin, Share, Delete), formatting toolbar in the editor (bold, heading, list).
+
+**UI-6. Settings redesign**
+- Grouped sections with icons and descriptions.
+
+**UI-7. Motion**
+- Screen transitions and list animations that respect "reduce motion".
 
 ## Phase 2 — Model setup (6 commits)
 
@@ -186,8 +215,8 @@ Rules for every commit:
 
 ## Phase 7 — Polish (3 commits)
 
-**40. Empty states, loading states and animations**
-- Friendly empty screens for Notes and Ask, skeleton loading, list animations that respect "reduce motion".
+**40. Final visual check of every screen** (most styling now happens in Phase 1.5)
+- Empty and loading states on screens added after Phase 1.5; fix anything that drifted from the design system.
 - Test: on device.
 
 **41. Accessibility pass**
@@ -203,6 +232,6 @@ Rules for every commit:
 
 ## Open points to confirm
 
-- **Model download source:** Gemma model files on Hugging Face may require accepting Google's license. If so, you accept it in your browser; for development I can also copy the model to the phone over USB (`adb push`) so work isn't blocked.
+- **Model download source (decided: option A):** Gemma 4 E2B is not gated and downloads inside the app. EmbeddingGemma and the Gemma 3 1B fallback are license-gated, so you accept the license and download them; I copy them to the phone and the app gets an "Import model file" option.
 - **Vector search:** plain cosine similarity in Kotlin (no extra database). Fine for thousands of notes; can switch to ObjectBox later if needed.
-- **Branch:** work on a branch `feature/on-device-rag`, not on `main`. Nothing is pushed unless you ask.
+- **Branch:** work on `feature/on-device-rag`, not on `main`; every commit is pushed right away.
