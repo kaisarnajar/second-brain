@@ -8,8 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,13 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.SdStorage
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,6 +49,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.kaisarnajar.secondbrain.ai.InstallState
 import com.kaisarnajar.secondbrain.ai.ModelCatalog
 import com.kaisarnajar.secondbrain.ai.download.DownloadState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
+import com.kaisarnajar.secondbrain.ui.components.AiLabel
+import com.kaisarnajar.secondbrain.ui.components.InkButton
+import com.kaisarnajar.secondbrain.ui.components.RowDivider
+import com.kaisarnajar.secondbrain.ui.theme.AppType
+import com.kaisarnajar.secondbrain.ui.theme.Hairline
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.util.DownloadSpeed
 import com.kaisarnajar.secondbrain.util.Sizes
@@ -106,28 +108,16 @@ fun ModelSetupScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Spacing.screen)
             ) {
-                Box(
-                    Modifier
-                        .size(64.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.large),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Outlined.Psychology,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-                Spacer(Modifier.height(Spacing.lg))
-                Text("Set up ${state.model.name}", style = MaterialTheme.typography.headlineMedium)
+                Text("ON-DEVICE AI", style = AppType.eyebrow, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(Spacing.sm))
+                Text("Set up ${state.model.name}", style = MaterialTheme.typography.headlineLarge)
                 Spacer(Modifier.height(Spacing.xs))
                 Text(
                     state.model.description,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(Spacing.lg))
+                Spacer(Modifier.height(Spacing.xl))
                 Facts(state)
                 Spacer(Modifier.height(Spacing.xl))
                 StatusCard(state)
@@ -156,13 +146,13 @@ fun ModelSetupScreen(
                     .fillMaxWidth()
                     .height(56.dp)
                 when {
-                    state.installed -> Button(onClick = onBack, modifier = buttonModifier) {
+                    state.installed -> InkButton(onClick = onBack, modifier = buttonModifier) {
                         Text("Done", style = MaterialTheme.typography.titleMedium)
                     }
-                    state.active -> OutlinedButton(onClick = viewModel::pause, modifier = buttonModifier) {
+                    state.active -> OutlinedButton(onClick = viewModel::pause, modifier = buttonModifier, shape = CircleShape) {
                         Text("Pause", style = MaterialTheme.typography.titleMedium)
                     }
-                    else -> Button(
+                    else -> InkButton(
                         onClick = startDownload,
                         enabled = state.enoughSpace && !state.model.gated,
                         modifier = buttonModifier
@@ -180,38 +170,37 @@ fun ModelSetupScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The model's facts as a small spec sheet: a mono key on the left, the value on the right. */
 @Composable
 private fun Facts(state: ModelSetupState) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Fact(Icons.Outlined.SdStorage, Sizes.format(state.model.sizeBytes))
-        Fact(Icons.Outlined.Memory, "Needs ${state.model.minRamGb} GB memory")
-        Fact(Icons.Outlined.CloudOff, "Works offline")
+    Column {
+        RowDivider()
+        Fact("Size", Sizes.format(state.model.sizeBytes))
+        Fact("Memory", "${state.model.minRamGb} GB or more")
+        Fact("Runs", "On this phone, offline")
         if (state.withSearchModel) {
-            Fact(Icons.Outlined.ManageSearch, "+ ${Sizes.format(ModelCatalog.EMBEDDING_GEMMA.sizeBytes)} search model")
+            Fact("Search model", "+ ${Sizes.format(ModelCatalog.EMBEDDING_GEMMA.sizeBytes)}")
         }
     }
 }
 
 @Composable
-private fun Fact(icon: ImageVector, text: String) {
-    Row(
-        Modifier
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small)
-            .padding(horizontal = Spacing.md, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Fact(key: String, value: String) {
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        Row(Modifier.fillMaxWidth().padding(vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            AiLabel(key, Modifier.width(120.dp))
+            Text(value, style = MaterialTheme.typography.bodyLarge)
+        }
+        RowDivider()
     }
 }
 
 @Composable
 private fun StatusCard(state: ModelSetupState) {
     Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(Hairline, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(Modifier.padding(Spacing.lg).fillMaxWidth()) {
             val download = state.download
@@ -239,7 +228,7 @@ private fun StatusCard(state: ModelSetupState) {
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
                         )
-                        Text("${(download.fraction * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("${(download.fraction * 100).toInt()}%", style = AppType.mono.copy(fontSize = 15.sp), color = MaterialTheme.colorScheme.primary)
                     }
                     Spacer(Modifier.height(Spacing.md))
                     LinearProgressIndicator(
@@ -251,11 +240,7 @@ private fun StatusCard(state: ModelSetupState) {
                     Spacer(Modifier.height(Spacing.sm))
                     val speed = state.bytesPerSecond?.let { "${Sizes.format(it.toLong())}/s" }
                     val left = state.secondsLeft?.let { DownloadSpeed.timeLeftLabel(it) }
-                    Text(
-                        listOfNotNull(speed, left).joinToString(" · ").ifEmpty { "Starting…" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    AiLabel(listOfNotNull(speed, left).joinToString(" · ").ifEmpty { "Starting…" })
                 }
                 download is DownloadState.Starting -> {
                     Text("Starting…", style = MaterialTheme.typography.titleMedium)

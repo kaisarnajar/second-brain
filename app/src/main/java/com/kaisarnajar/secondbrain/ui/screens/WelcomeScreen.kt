@@ -17,14 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -36,9 +30,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.kaisarnajar.secondbrain.ui.components.AiLabel
+import com.kaisarnajar.secondbrain.ui.components.InkButton
+import com.kaisarnajar.secondbrain.ui.components.RowDivider
+import com.kaisarnajar.secondbrain.ui.theme.AppType
+import com.kaisarnajar.secondbrain.ui.theme.Hairline
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.util.Sizes
 import com.kaisarnajar.secondbrain.viewmodel.PhoneCheck
@@ -65,51 +66,37 @@ fun WelcomeScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.screen)
         ) {
-            Spacer(Modifier.height(48.dp))
-            Box(
-                Modifier
-                    .size(72.dp)
-                    .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Outlined.Psychology,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(40.dp)
-                )
-            }
-            Spacer(Modifier.height(Spacing.xl))
+            Spacer(Modifier.height(56.dp))
             Text(
-                "Second Brain",
-                style = MaterialTheme.typography.labelLarge,
+                "SECOND BRAIN",
+                style = AppType.eyebrow,
                 color = MaterialTheme.colorScheme.primary
             )
-            Spacer(Modifier.height(Spacing.xs))
+            Spacer(Modifier.height(Spacing.md))
             Text(
-                "Your notes, with a private AI that lives on your phone",
-                style = MaterialTheme.typography.headlineMedium
+                "Your notes, with a private AI that lives on your phone.",
+                style = MaterialTheme.typography.displaySmall
             )
-            Spacer(Modifier.height(Spacing.xl))
+            Spacer(Modifier.height(Spacing.xxl))
 
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+            Column {
+                RowDivider()
                 Feature(
-                    Icons.Outlined.Lock,
+                    "01",
                     "Private by design",
                     "Notes, search and answers never leave this phone. No account, no cloud."
                 )
                 Feature(
-                    Icons.Outlined.Search,
+                    "02",
                     "Search by meaning",
                     "Find a note even when you don't remember the exact words."
                 )
                 Feature(
-                    Icons.AutoMirrored.Outlined.Chat,
+                    "03",
                     "Ask your notes",
                     "Get answers drawn from what you've written, with links back to each note."
                 )
             }
-
             Spacer(Modifier.height(Spacing.xl))
             PhoneCard(phone)
             Spacer(Modifier.height(Spacing.lg))
@@ -121,11 +108,9 @@ fun WelcomeScreen(
                 .padding(horizontal = Spacing.screen, vertical = Spacing.lg)
         ) {
             val needsSetup = !phone.installed && phone.enoughSpace
-            Button(
+            InkButton(
                 onClick = { viewModel.finish { onContinue(needsSetup) } },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (needsSetup) "Set up AI" else "Get started", style = MaterialTheme.typography.titleMedium)
             }
@@ -140,21 +125,22 @@ fun WelcomeScreen(
 }
 
 @Composable
-private fun Feature(icon: ImageVector, title: String, text: String) {
-    Row(verticalAlignment = Alignment.Top) {
-        Box(
-            Modifier
-                .size(44.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.medium),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+private fun Feature(number: String, title: String, text: String) {
+    Column {
+        Row(Modifier.padding(vertical = Spacing.lg), verticalAlignment = Alignment.Top) {
+            Text(
+                number,
+                style = AppType.mono,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 5.dp).width(36.dp)
+            )
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(2.dp))
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Spacer(Modifier.width(Spacing.lg))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        RowDivider()
     }
 }
 
@@ -174,19 +160,17 @@ private fun PhoneCard(phone: PhoneCheck) {
         )
     }
     Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(Hairline, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(Modifier.padding(Spacing.lg)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Memory, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(Spacing.sm))
-                Text(
-                    "This phone: ${Sizes.ramLabel(phone.ramGb)} memory · ${Sizes.format(phone.freeBytes)} free",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            AiLabel(
+                "This phone · ${Sizes.ramLabel(phone.ramGb)} memory · ${Sizes.format(phone.freeBytes)} free",
+                Modifier.semantics {
+                    contentDescription = "This phone: ${Sizes.ramLabel(phone.ramGb)} memory, ${Sizes.format(phone.freeBytes)} free"
+                }
+            )
             Spacer(Modifier.height(Spacing.md))
             Row(verticalAlignment = Alignment.Top) {
                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
