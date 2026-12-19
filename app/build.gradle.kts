@@ -121,6 +121,9 @@ dependencies {
         exclude(group = "com.google.mediapipe", module = "tasks-genai")
     }
 
+    // Background model downloads
+    implementation(libs.androidx.work.runtime.ktx)
+
     // ML Kit Text Recognition
     implementation(libs.mlkit.text.recognition)
 
