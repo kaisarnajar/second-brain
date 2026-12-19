@@ -1,5 +1,6 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import com.kaisarnajar.secondbrain.util.docs.OfficeKind
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +90,7 @@ import com.kaisarnajar.secondbrain.ui.components.AppDialog
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 import kotlinx.coroutines.launch
 
-private val IMPORT_MIME_TYPES = arrayOf("text/*", "application/pdf", "image/*")
+private val IMPORT_MIME_TYPES = (listOf("text/*", "application/pdf", "image/*") + OfficeKind.allMimeTypes).toTypedArray()
 
 @Composable
 fun NotesScreen(

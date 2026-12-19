@@ -1,5 +1,6 @@
 package com.kaisarnajar.secondbrain.util
 
+import com.kaisarnajar.secondbrain.util.docs.OfficeKind
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
@@ -57,12 +58,16 @@ object DocumentParser {
 
         val isImage = mimeType.startsWith("image/") || extension in listOf("png", "jpg", "jpeg", "webp")
         val isPdf = mimeType == "application/pdf" || extension == "pdf"
+        val office = OfficeKind.of(mimeType, extension)
         val content = when {
             isImage -> {
                 ImageParser.extractTextFromUri(context, uri)
             }
             isPdf -> {
                 extractTextFromPdf(context, uri, maxPages, onPage)
+            }
+            office != null -> {
+                context.contentResolver.openInputStream(uri)?.use { office.read(it) }.orEmpty()
             }
             else -> {
                 // Default text / markdown parser (.txt, .md, etc.)
@@ -77,6 +82,7 @@ object DocumentParser {
             kind = when {
                 isImage -> "Image"
                 isPdf -> "PDF"
+                office != null -> office.label
                 else -> "Text"
             }
         )
