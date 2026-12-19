@@ -242,4 +242,21 @@ before more screens are built. Later phases (Ask, Settings, Models) use this des
 
 - **Model download source (decided: option A):** Gemma 4 E2B and EmbeddingGemma 2 are not gated and download inside the app. The optional Gemma 3 1B is license-gated: you accept the license, download it, and add it with "Import model files" in Settings.
 - **Vector search:** plain cosine similarity in Kotlin (no extra database). Fine for thousands of notes; can switch to ObjectBox later if needed.
-- **Branch:** work on `feature/on-device-rag`, not on `main`; every commit is pushed right away.
+- **Branch:** Phases 0–2 were built on `feature/on-device-rag` (merged as PR #1). Phases 3–7 were built on `feature/on-device-rag-2`. The default branch is now `master`. Every commit was pushed right away.
+
+---
+
+## How the build differed from the plan
+
+- **Search model:** EmbeddingGemma 2 (Apache-2.0, not gated) replaced the gated EmbeddingGemma. It downloads in the app, and setting up a chat model fetches it too.
+- **No RAG library:** chat and embeddings both run on LiteRT-LM, and retrieval is plain Kotlin. Dropping the AI Edge RAG library cut the debug APK from about 131 MB to 60 MB.
+- **Tuned thresholds:** the scores that count as a match were measured on the A56. Question to note is 0.66; note to note (related notes) is 0.735.
+- **Smart search falls back:** smart search shows exact-word matches after the matches by meaning, and a chip switches to exact words only. Ask uses keyword search if the search model isn't installed.
+- **Added items:**
+  - a Privacy section in Settings, with notes kept out of Android cloud backups;
+  - fetching the search model together with the chat model;
+  - cleaner word breaks in note cards;
+  - a small gap between a number and its citation mark.
+- **Accessibility:**
+  - Tested on the phone: headings, labels and how screen readers read the cards, sections, questions and citations.
+  - Not tested on the phone: a run with TalkBack itself turned on, and the largest system font size. Both change phone-wide settings, so they were left for a manual check.
