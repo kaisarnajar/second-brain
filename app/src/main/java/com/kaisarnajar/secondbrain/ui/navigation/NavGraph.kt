@@ -206,7 +206,8 @@ fun SecondBrainNavGraph(
                     noteId = noteId,
                     initialIsEditing = isEditArg,
                     viewModel = notesViewModel,
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenNote = { id -> navController.navigate("${Screen.NoteEditor}?noteId=$id&isEdit=false") }
                 )
             }
         }

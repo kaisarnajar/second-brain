@@ -74,4 +74,28 @@ class RetrievalQualityTest {
         }
         assertEquals(questions.count { it.second != null }, correct)
     }
+
+    /** Logs note-to-note scores so the related-notes cut-off can be checked. */
+    @Test
+    fun relatedScores() = runBlocking {
+        assumeTrue(embedder.isAvailable())
+        val dao = db.noteDao()
+        val extra = listOf(
+            "Brake noise" to "The car brakes squeak again when stopping. Ask the mechanic if the pads were fitted badly.",
+            "Cookie recipe" to "Butter, sugar, flour, chocolate chips. Bake 12 minutes at 180C until golden."
+        )
+        (notes + extra).forEachIndexed { i, (t, c) -> dao.insertNote(NoteEntity(title = t, content = c, timestamp = i.toLong() + 1)) }
+        NoteIndexer(dao, db.chunkDao(), embedder, Chunker()).indexStale()
+        val retriever = Retriever(db.chunkDao(), embedder)
+        val all = dao.allNotesOnce()
+        val titles = all.associate { it.id to it.title }
+        for (n in all) {
+            val line = retriever.related(n.id, limit = 3, minScore = -1f).joinToString { "${titles[it.noteId]}=${"%.3f".format(it.score)}" }
+            Log.i("RetrievalQuality", "related ${n.title} -> $line")
+        }
+        val car = all.first { it.title == "Car service" }.id
+        assertEquals(listOf("Brake noise"), retriever.related(car).map { titles[it.noteId] })
+        val bread = all.first { it.title == "Banana bread" }.id
+        assertEquals(listOf("Cookie recipe"), retriever.related(bread).map { titles[it.noteId] })
+    }
 }

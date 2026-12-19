@@ -39,6 +39,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.outlined.AutoAwesome
+import com.kaisarnajar.secondbrain.ui.components.SectionHeader
+import com.kaisarnajar.secondbrain.util.Markdown
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -83,7 +87,8 @@ fun NoteEditorScreen(
     noteId: Long?,
     initialIsEditing: Boolean = false,
     viewModel: NotesViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onOpenNote: (Long) -> Unit = {}
 ) {
     val isNewNote = noteId == null || noteId <= 0L
     var isEditing by remember { mutableStateOf(isNewNote || initialIsEditing) }
@@ -108,6 +113,11 @@ fun NoteEditorScreen(
         }
     }
     LaunchedEffect(noteId) { reload() }
+
+    var related by remember { mutableStateOf(emptyList<NoteEntity>()) }
+    LaunchedEffect(noteId, note?.timestamp) {
+        if (!isNewNote) related = viewModel.relatedNotes(noteId!!)
+    }
 
     val save: () -> Unit = {
         viewModel.saveNote(
@@ -170,7 +180,7 @@ fun NoteEditorScreen(
                 onContentChange = { content = it }
             )
         } else {
-            note?.let { ReadingBody(it, Modifier.padding(innerPadding)) }
+            note?.let { ReadingBody(it, related, onOpenNote, Modifier.padding(innerPadding)) }
         }
     }
 
@@ -193,7 +203,12 @@ fun NoteEditorScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReadingBody(note: NoteEntity, modifier: Modifier = Modifier) {
+private fun ReadingBody(
+    note: NoteEntity,
+    related: List<NoteEntity>,
+    onOpenNote: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
     SelectionContainer(modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -235,6 +250,47 @@ private fun ReadingBody(note: NoteEntity, modifier: Modifier = Modifier) {
                 Text("This note is empty.", color = MaterialTheme.colorScheme.outline)
             } else {
                 MarkdownText(note.content)
+            }
+            if (related.isNotEmpty()) {
+                RelatedNotes(related, onOpenNote)
+            }
+        }
+    }
+}
+
+/** Notes about similar things, found by meaning. Tapping one opens it. */
+@Composable
+private fun RelatedNotes(notes: List<NoteEntity>, onOpen: (Long) -> Unit) {
+    Column(Modifier.padding(top = Spacing.xxl)) {
+        SectionHeader("Related notes", icon = Icons.Outlined.AutoAwesome)
+        Spacer(Modifier.height(Spacing.sm))
+        notes.forEach { other ->
+            Surface(
+                onClick = { onOpen(other.id) },
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = Spacing.sm)
+            ) {
+                Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
+                    Text(
+                        other.title.ifBlank { "Untitled" },
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val preview = remember(other.content) { Markdown.toPlainText(other.content).replace('\n', ' ') }
+                    if (preview.isNotBlank()) {
+                        Text(
+                            preview,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }

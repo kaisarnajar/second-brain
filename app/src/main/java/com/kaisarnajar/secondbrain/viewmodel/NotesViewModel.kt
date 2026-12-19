@@ -115,6 +115,13 @@ class NotesViewModel @Inject constructor(
         )
     }
 
+    /** Notes closest in meaning to [noteId], best first; empty without the search model. */
+    suspend fun relatedNotes(noteId: Long): List<NoteEntity> {
+        if (!retriever.isAvailable()) return emptyList()
+        val matches = runCatching { retriever.related(noteId) }.getOrDefault(emptyList())
+        return matches.mapNotNull { repository.getNoteById(it.noteId) }
+    }
+
     fun onTagSelected(tag: String?) {
         _selectedTag.value = if (_selectedTag.value == tag) null else tag
     }

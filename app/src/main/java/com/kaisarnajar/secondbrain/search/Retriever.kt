@@ -56,8 +56,11 @@ class Retriever @Inject constructor(
          * (RetrievalQualityTest): unrelated notes score 0.52-0.65, real answers 0.72 and up.
          */
         const val MIN_SCORE = 0.66f
-        /** Note-to-note matches run higher than question-to-note ones. */
-        const val RELATED_MIN_SCORE = 0.72f
+        /**
+         * Note-to-note scores run higher than question-to-note ones: unrelated notes reach
+         * 0.73, related ones start around 0.74 (RetrievalQualityTest.relatedScores).
+         */
+        const val RELATED_MIN_SCORE = 0.735f
 
         fun dot(a: FloatArray, b: FloatArray): Float {
             var sum = 0f
