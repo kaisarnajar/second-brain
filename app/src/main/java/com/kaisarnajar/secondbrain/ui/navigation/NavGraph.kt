@@ -1,10 +1,5 @@
 package com.kaisarnajar.secondbrain.ui.navigation
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -41,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kaisarnajar.secondbrain.ui.screens.AskScreen
+import com.kaisarnajar.secondbrain.ui.theme.Motion
 import com.kaisarnajar.secondbrain.ui.screens.NoteEditorScreen
 import com.kaisarnajar.secondbrain.ui.screens.NotesScreen
 import com.kaisarnajar.secondbrain.ui.screens.SettingsScreen
@@ -123,10 +119,10 @@ fun SecondBrainNavGraph(
             startDestination = startDestination,
             // Tabs cross-fade; a note slides in from the right and back out.
             // Compose scales these with the system "animation speed" setting, so they turn off with "Remove animations".
-            enterTransition = { fadeIn(tween(220)) },
-            exitTransition = { fadeOut(tween(180)) },
-            popEnterTransition = { fadeIn(tween(220)) },
-            popExitTransition = { fadeOut(tween(180)) },
+            enterTransition = { Motion.tabEnter },
+            exitTransition = { Motion.tabExit },
+            popEnterTransition = { Motion.popEnter },
+            popExitTransition = { Motion.tabExit },
             modifier = Modifier
                 .padding(innerPadding)
                 .then(
@@ -167,8 +163,9 @@ fun SecondBrainNavGraph(
                         defaultValue = null
                     }
                 ),
-                enterTransition = { slideInHorizontally(tween(300)) { it / 4 } + fadeIn(tween(300)) },
-                popExitTransition = { slideOutHorizontally(tween(250)) { it / 4 } + fadeOut(tween(250)) }
+                enterTransition = { Motion.pushEnter },
+                exitTransition = { Motion.pushExit },
+                popExitTransition = { Motion.popExit }
             ) {
                 ModelSetupScreen(onBack = { navController.popBackStack() })
             }
@@ -190,12 +187,9 @@ fun SecondBrainNavGraph(
 
             composable(
                 route = "${Screen.NoteEditor}?noteId={noteId}&isEdit={isEdit}",
-                enterTransition = {
-                    slideInHorizontally(tween(300)) { it / 4 } + fadeIn(tween(300))
-                },
-                popExitTransition = {
-                    slideOutHorizontally(tween(250)) { it / 4 } + fadeOut(tween(250))
-                },
+                enterTransition = { Motion.pushEnter },
+                exitTransition = { Motion.pushExit },
+                popExitTransition = { Motion.popExit },
                 arguments = listOf(
                     navArgument("noteId") {
                         type = NavType.LongType
