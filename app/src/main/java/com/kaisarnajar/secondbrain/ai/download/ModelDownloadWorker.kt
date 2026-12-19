@@ -47,7 +47,10 @@ class ModelDownloadWorker(
         val total = model.sizeBytes
         var lastReport = 0L
         return try {
-            tryForeground(foregroundInfo(model, 0, total, verifying = false))
+            // Report what's already on the phone first, so the progress bar starts in the right place.
+            val onDisk = manager.status(model).bytesOnDisk
+            setProgress(workDataOf(KEY_BYTES to onDisk, KEY_TOTAL to total, KEY_VERIFYING to false))
+            tryForeground(foregroundInfo(model, onDisk, total, verifying = false))
             var finishedBefore = 0L
             for (file in model.files) {
                 downloader.download(

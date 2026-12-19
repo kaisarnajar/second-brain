@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -41,7 +42,9 @@ import com.kaisarnajar.secondbrain.ui.screens.AskScreen
 import com.kaisarnajar.secondbrain.ui.screens.NoteEditorScreen
 import com.kaisarnajar.secondbrain.ui.screens.NotesScreen
 import com.kaisarnajar.secondbrain.ui.screens.SettingsScreen
+import com.kaisarnajar.secondbrain.ui.screens.ModelSetupScreen
 import com.kaisarnajar.secondbrain.ui.screens.WelcomeScreen
+import com.kaisarnajar.secondbrain.viewmodel.ModelSetupViewModel
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 
 object Screen {
@@ -50,6 +53,7 @@ object Screen {
     const val Ask = "ask"
     const val Settings = "settings"
     const val Welcome = "welcome"
+    const val ModelSetup = "model_setup"
 }
 
 private data class TopLevelTab(
@@ -71,6 +75,8 @@ fun SecondBrainNavGraph(
     notesViewModel: NotesViewModel = hiltViewModel(),
     showWelcome: Boolean = false
 ) {
+    // Decided once: finishing the welcome changes showWelcome, and a new start screen would reset navigation.
+    val startDestination = remember { if (showWelcome) Screen.Welcome else Screen.NotesList }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val showBottomBar = tabs.any { it.route == currentDestination?.route }
@@ -110,7 +116,7 @@ fun SecondBrainNavGraph(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = if (showWelcome) Screen.Welcome else Screen.NotesList,
+            startDestination = startDestination,
             // Tabs cross-fade; a note slides in from the right and back out.
             // Compose scales these with the system "animation speed" setting, so they turn off with "Remove animations".
             enterTransition = { fadeIn(tween(220)) },
@@ -139,12 +145,28 @@ fun SecondBrainNavGraph(
 
             composable(Screen.Welcome) {
                 WelcomeScreen(
-                    onContinue = {
+                    onContinue = { setUpAi ->
                         navController.navigate(Screen.NotesList) {
                             popUpTo(Screen.Welcome) { inclusive = true }
                         }
+                        if (setUpAi) navController.navigate(Screen.ModelSetup)
                     }
                 )
+            }
+
+            composable(
+                route = "${Screen.ModelSetup}?${ModelSetupViewModel.ARG_MODEL_ID}={${ModelSetupViewModel.ARG_MODEL_ID}}",
+                arguments = listOf(
+                    navArgument(ModelSetupViewModel.ARG_MODEL_ID) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                ),
+                enterTransition = { slideInHorizontally(tween(300)) { it / 4 } + fadeIn(tween(300)) },
+                popExitTransition = { slideOutHorizontally(tween(250)) { it / 4 } + fadeOut(tween(250)) }
+            ) {
+                ModelSetupScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Screen.Ask) { AskScreen() }

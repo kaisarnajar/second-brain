@@ -22,6 +22,8 @@ sealed interface DownloadState {
     data object Idle : DownloadState
     /** Waiting for a network (Wi-Fi unless mobile data was allowed). */
     data object Waiting : DownloadState
+    /** Running, but no progress reported yet. */
+    data object Starting : DownloadState
     data class Running(val bytes: Long, val total: Long, val verifying: Boolean) : DownloadState {
         val fraction: Float get() = if (total > 0) (bytes.toDouble() / total).toFloat() else 0f
     }
@@ -62,6 +64,7 @@ class ModelDownloads @Inject constructor(@ApplicationContext context: Context) {
                 WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> DownloadState.Waiting
                 WorkInfo.State.RUNNING -> {
                     val p = info.progress
+                    if (!p.keyValueMap.containsKey(ModelDownloadWorker.KEY_BYTES)) return@map DownloadState.Starting
                     DownloadState.Running(
                         bytes = p.getLong(ModelDownloadWorker.KEY_BYTES, 0),
                         total = p.getLong(ModelDownloadWorker.KEY_TOTAL, model.sizeBytes),

@@ -30,6 +30,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,7 +46,8 @@ import com.kaisarnajar.secondbrain.viewmodel.WelcomeViewModel
 
 @Composable
 fun WelcomeScreen(
-    onContinue: () -> Unit,
+    /** Called with true when the user wants to set up the AI model next. */
+    onContinue: (setUpAi: Boolean) -> Unit,
     viewModel: WelcomeViewModel = hiltViewModel()
 ) {
     val phone by viewModel.phone.collectAsState()
@@ -113,14 +115,26 @@ fun WelcomeScreen(
             Spacer(Modifier.height(Spacing.lg))
         }
 
-        Button(
-            onClick = { viewModel.finish(onContinue) },
-            modifier = Modifier
+        Column(
+            Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.screen, vertical = Spacing.lg)
-                .height(56.dp)
         ) {
-            Text("Get started", style = MaterialTheme.typography.titleMedium)
+            val needsSetup = !phone.installed && phone.enoughSpace
+            Button(
+                onClick = { viewModel.finish { onContinue(needsSetup) } },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+            ) {
+                Text(if (needsSetup) "Set up AI" else "Get started", style = MaterialTheme.typography.titleMedium)
+            }
+            if (needsSetup) {
+                TextButton(
+                    onClick = { viewModel.finish { onContinue(false) } },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Skip for now") }
+            }
         }
     }
 }
