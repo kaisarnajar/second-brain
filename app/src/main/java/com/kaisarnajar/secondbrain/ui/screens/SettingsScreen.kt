@@ -48,13 +48,15 @@ import com.kaisarnajar.secondbrain.ui.components.SettingsRow
 import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.viewmodel.ModelsViewModel
 import com.kaisarnajar.secondbrain.viewmodel.SettingsViewModel
+import com.kaisarnajar.secondbrain.viewmodel.DataViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onOpenModelSetup: (String) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
-    modelsViewModel: ModelsViewModel = hiltViewModel()
+    modelsViewModel: ModelsViewModel = hiltViewModel(),
+    dataViewModel: DataViewModel = hiltViewModel()
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
     val wallpaperColors by viewModel.wallpaperColors.collectAsState()
@@ -63,6 +65,9 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
         modelsViewModel.messages.collect { snackbarHostState.showSnackbar(it) }
+    }
+    LaunchedEffect(Unit) {
+        dataViewModel.messages.collect { snackbarHostState.showSnackbar(it) }
     }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
@@ -110,6 +115,8 @@ fun SettingsScreen(
                 }
 
                 PrivacySection()
+
+                DataSection(dataViewModel)
 
                 SettingsGroup("About") {
                     SettingsRow(
@@ -181,7 +188,7 @@ private fun PrivacySection() {
             icon = Icons.Outlined.CloudOff,
             iconTint = MaterialTheme.colorScheme.secondary,
             title = "Not in cloud backups",
-            description = "Android doesn't copy your notes to Google Drive or any other cloud."
+            description = "Android doesn't copy your notes to Google Drive or any other cloud. Make your own copy with Back up notes."
         )
     }
 }
