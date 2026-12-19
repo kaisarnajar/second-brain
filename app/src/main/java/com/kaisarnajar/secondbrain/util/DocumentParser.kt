@@ -13,7 +13,11 @@ import java.io.FileOutputStream
 
 data class DocumentParseResult(
     val title: String,
-    val content: String
+    val content: String,
+    /** Original file name, e.g. "trip-notes.pdf". */
+    val fileName: String = "",
+    /** Short label for the kind of file: "PDF", "Image" or "Text". */
+    val kind: String = ""
 )
 
 object DocumentParser {
@@ -27,11 +31,13 @@ object DocumentParser {
         val mimeType = context.contentResolver.getType(uri)?.lowercase() ?: ""
         val extension = getExtension(fileName).lowercase()
 
+        val isImage = mimeType.startsWith("image/") || extension in listOf("png", "jpg", "jpeg", "webp")
+        val isPdf = mimeType == "application/pdf" || extension == "pdf"
         val content = when {
-            mimeType.startsWith("image/") || extension in listOf("png", "jpg", "jpeg", "webp") -> {
+            isImage -> {
                 ImageParser.extractTextFromUri(context, uri)
             }
-            mimeType == "application/pdf" || extension == "pdf" -> {
+            isPdf -> {
                 extractTextFromPdf(context, uri)
             }
             else -> {
@@ -42,7 +48,13 @@ object DocumentParser {
 
         DocumentParseResult(
             title = title.ifBlank { "Imported Document" },
-            content = content.trim()
+            content = content.trim(),
+            fileName = fileName,
+            kind = when {
+                isImage -> "Image"
+                isPdf -> "PDF"
+                else -> "Text"
+            }
         )
     }
 
@@ -86,6 +98,8 @@ object DocumentParser {
                 val width = page.width * 2 // 2x scale for higher OCR clarity
                 val height = page.height * 2
                 val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                // PdfRenderer draws onto a transparent bitmap; OCR needs black text on white.
+                bitmap.eraseColor(android.graphics.Color.WHITE)
 
                 page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 page.close()

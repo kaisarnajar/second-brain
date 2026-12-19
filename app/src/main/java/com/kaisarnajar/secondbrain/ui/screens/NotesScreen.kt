@@ -1,6 +1,7 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,417 +14,349 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.kaisarnajar.secondbrain.data.local.NoteEntity
-import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.FileOpen
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.kaisarnajar.secondbrain.data.local.NoteEntity
+import com.kaisarnajar.secondbrain.ui.components.EmptyState
+import com.kaisarnajar.secondbrain.ui.components.NoteActionsSheet
+import com.kaisarnajar.secondbrain.ui.components.NoteCard
+import com.kaisarnajar.secondbrain.ui.components.ScreenHeader
+import com.kaisarnajar.secondbrain.ui.components.SearchField
+import com.kaisarnajar.secondbrain.ui.components.SectionHeader
+import com.kaisarnajar.secondbrain.ui.theme.Spacing
+import com.kaisarnajar.secondbrain.util.DateLabels
+import com.kaisarnajar.secondbrain.util.shareNote
+import com.kaisarnajar.secondbrain.viewmodel.ImportProgress
+import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val IMPORT_MIME_TYPES = arrayOf("text/*", "application/pdf", "image/*")
+
 @Composable
 fun NotesScreen(
     viewModel: NotesViewModel,
     onNavigateToEditor: (Long?, Boolean) -> Unit
 ) {
-    val context = LocalContext.current
     val notes by viewModel.notes.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
-    val isImporting by viewModel.isImporting.collectAsState()
-    var noteToDelete by remember { mutableStateOf<NoteEntity?>(null) }
+    val importProgress by viewModel.importProgress.collectAsState()
+    val allTags by viewModel.allTags.collectAsState()
+    val selectedTag by viewModel.selectedTag.collectAsState()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val gridState = rememberLazyStaggeredGridState()
 
     val filePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.importFile(context, it) }
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris -> viewModel.importFiles(uris) }
+
+    LaunchedEffect(Unit) {
+        viewModel.importResults.collect { snackbarHostState.showSnackbar(it.message) }
     }
+    val openImport = { filePickerLauncher.launch(IMPORT_MIME_TYPES) }
+
+    val deleteWithUndo: (NoteEntity) -> Unit = { note ->
+        viewModel.deleteNote(note.id)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = "Deleted \"${note.title.ifBlank { "Untitled" }}\"",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.restoreNote(note)
+        }
+    }
+
+    // A new or edited note moves to the top; keep it in view.
+    val firstNoteId = notes.firstOrNull()?.id
+    LaunchedEffect(firstNoteId) {
+        if (firstNoteId != null) gridState.animateScrollToItem(0)
+    }
+
+    val isFiltering = searchQuery.isNotBlank() || selectedTag != null
+    val fabExpanded by remember { derivedStateOf { gridState.firstVisibleItemIndex < 2 } }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Psychology,
-                            contentDescription = "Second Brain Logo",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Second Brain",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                    }
-                },
-                actions = {
-                    TextButton(
-                        onClick = {
-                            filePickerLauncher.launch(
-                                arrayOf(
-                                    "text/*",
-                                    "application/pdf",
-                                    "image/*"
-                                )
-                            )
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FileOpen,
-                            contentDescription = "Import File",
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Import",
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    TextButton(onClick = { viewModel.addMockData() }) {
-                        Icon(
-                            imageVector = Icons.Default.PlaylistAdd,
-                            contentDescription = "Add Test Data",
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Test Data",
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = { onNavigateToEditor(null, true) },
+                expanded = fabExpanded,
+                icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                text = { Text("New note") },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Create Note"
-                )
-            }
+                modifier = Modifier.semantics { contentDescription = "New note" }
+            )
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-        ) {
-            // Search Bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { viewModel.onSearchQueryChange(it) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                placeholder = { Text("Search notes...") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search Icon"
-                    )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
-                            Icon(
-                                imageVector = Icons.Default.Clear,
-                                contentDescription = "Clear Search"
-                            )
+        if (notes.isEmpty() && !isFiltering) {
+            Column(Modifier.fillMaxSize().padding(innerPadding)) {
+                HomeHeader(onImport = openImport, onAddSamples = viewModel::addMockData)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(
+                        icon = Icons.AutoMirrored.Outlined.NoteAdd,
+                        title = "Your second brain is empty",
+                        message = "Write a note or import a text file, PDF or photo. Everything stays on this phone."
+                    ) {
+                        Button(onClick = { onNavigateToEditor(null, true) }) {
+                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(Spacing.sm))
+                            Text("Write a note")
                         }
+                        Spacer(Modifier.height(Spacing.sm))
+                        OutlinedButton(onClick = openImport) {
+                            Icon(Icons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(Spacing.sm))
+                            Text("Import a file")
+                        }
+                        TextButton(onClick = viewModel::addMockData) { Text("Try with sample notes") }
                     }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                }
+            }
+            return@Scaffold
+        }
+
+        val (pinnedNotes, otherNotes) = notes.partition { it.pinned }
+
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(2),
+            state = gridState,
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = 96.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalItemSpacing = Spacing.md
+        ) {
+            item(key = "header", span = StaggeredGridItemSpan.FullLine) {
+                Column {
+                    HomeHeader(
+                        onImport = openImport,
+                        onAddSamples = viewModel::addMockData,
+                        startPadding = Spacing.xs
+                    )
+                    SearchField(
+                        query = searchQuery,
+                        onQueryChange = viewModel::onSearchQueryChange,
+                        placeholder = "Search your notes"
+                    )
+                    if (allTags.isNotEmpty()) {
+                        Spacer(Modifier.height(Spacing.md))
+                        TagFilterRow(allTags, selectedTag, viewModel::onTagSelected)
+                    }
+                }
+            }
+
+            if (notes.isEmpty()) {
+                item(key = "no_results", span = StaggeredGridItemSpan.FullLine) {
+                    EmptyState(
+                        icon = Icons.Outlined.SearchOff,
+                        title = "No matching notes",
+                        message = "Try a different word or tag."
+                    )
+                }
+            }
+
+            if (pinnedNotes.isNotEmpty()) {
+                item(key = "header_pinned", span = StaggeredGridItemSpan.FullLine) {
+                    SectionHeader("Pinned", icon = Icons.Filled.PushPin, count = pinnedNotes.size)
+                }
+                items(pinnedNotes, key = { it.id }) { note ->
+                    NoteGridItem(Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo)
+                }
+            }
+            if (otherNotes.isNotEmpty()) {
+                item(key = "header_others", span = StaggeredGridItemSpan.FullLine) {
+                    SectionHeader(if (pinnedNotes.isEmpty()) "All notes" else "Others", count = otherNotes.size)
+                }
+                items(otherNotes, key = { it.id }) { note ->
+                    NoteGridItem(Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo)
+                }
+            }
+        }
+    }
+
+    importProgress?.let { ImportingDialog(it) }
+}
+
+@Composable
+private fun HomeHeader(
+    onImport: () -> Unit,
+    onAddSamples: () -> Unit,
+    startPadding: androidx.compose.ui.unit.Dp = Spacing.screen
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    ScreenHeader(
+        title = "Your notes",
+        eyebrow = remember { DateLabels.greeting() },
+        startPadding = startPadding
+    ) {
+        IconButton(onClick = onImport) {
+            Icon(Icons.Outlined.FileOpen, contentDescription = "Import a file")
+        }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = "More options")
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Import a file") },
+                    leadingIcon = { Icon(Icons.Outlined.FileOpen, contentDescription = null) },
+                    onClick = { menuOpen = false; onImport() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Add sample notes") },
+                    leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                    onClick = { menuOpen = false; onAddSamples() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TagFilterRow(tags: List<String>, selected: String?, onSelect: (String?) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        item {
+            FilterChip(
+                selected = selected == null,
+                onClick = { onSelect(null) },
+                label = { Text("All") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                 )
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Notes List or Empty State
-            if (notes.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Description,
-                            contentDescription = "No Notes",
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.outline
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = if (searchQuery.isBlank()) "No notes yet" else "No matching notes found",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (searchQuery.isBlank()) "Tap + to create a note or populate sample data" else "Try searching with a different term",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                        if (searchQuery.isBlank()) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        filePickerLauncher.launch(
-                                            arrayOf(
-                                                "text/*",
-                                                "application/pdf",
-                                                "image/*"
-                                            )
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.FileOpen,
-                                        contentDescription = "Import File",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Import File")
-                                }
-
-                                OutlinedButton(
-                                    onClick = { viewModel.addMockData() },
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PlaylistAdd,
-                                        contentDescription = "Add Test Data",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Sample Notes")
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-
-                LazyColumn(
-                    contentPadding = PaddingValues(bottom = 80.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(
-                        items = notes,
-                        key = { it.id }
-                    ) { note ->
-                        NoteCard(
-                            note = note,
-                            onClick = { onNavigateToEditor(note.id, false) },
-                            onEditClick = { onNavigateToEditor(note.id, true) },
-                            onDeleteClick = { noteToDelete = note }
-                        )
-                    }
-                }
-            }
+        }
+        items(tags, key = { it }) { tag ->
+            FilterChip(
+                selected = selected == tag,
+                onClick = { onSelect(tag) },
+                label = { Text("#$tag") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                )
+            )
         }
     }
+}
 
-    // Loading Dialog when importing
-    if (isImporting) {
-        Dialog(
-            onDismissRequest = {},
-            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
-        ) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Row(
-                    modifier = Modifier.padding(24.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(36.dp))
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(
-                        text = "Extracting text from file...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
+/** A card whose long-press opens the note actions sheet. */
+@Composable
+private fun NoteGridItem(
+    modifier: Modifier,
+    note: NoteEntity,
+    onNavigateToEditor: (Long?, Boolean) -> Unit,
+    onTogglePin: (NoteEntity) -> Unit,
+    onDelete: (NoteEntity) -> Unit
+) {
+    var sheetOpen by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    NoteCard(
+        note = note,
+        modifier = modifier,
+        onClick = { onNavigateToEditor(note.id, false) },
+        onLongClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            sheetOpen = true
         }
-    }
-
-    // Delete Dialog
-
-    noteToDelete?.let { note ->
-        AlertDialog(
-            onDismissRequest = { noteToDelete = null },
-            title = { Text("Delete Note") },
-            text = { Text("Are you sure you want to delete '${note.title.ifBlank { "Untitled Note" }}'?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteNote(note.id)
-                        noteToDelete = null
-                    }
-                ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { noteToDelete = null }) {
-                    Text("Cancel")
-                }
-            }
+    )
+    if (sheetOpen) {
+        NoteActionsSheet(
+            note = note,
+            onDismiss = { sheetOpen = false },
+            onTogglePin = { onTogglePin(note) },
+            onEdit = { onNavigateToEditor(note.id, true) },
+            onShare = { shareNote(context, note) },
+            onDelete = { onDelete(note) }
         )
     }
 }
 
 @Composable
-private fun NoteCard(
-    note: NoteEntity,
-    onClick: () -> Unit,
-    onEditClick: () -> Unit,
-    onDeleteClick: () -> Unit
-) {
-    val formattedDate = remember(note.timestamp) {
-        SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()).format(Date(note.timestamp))
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
+private fun ImportingDialog(progress: ImportProgress) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
+        Card(
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.padding(Spacing.xl).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = note.title.ifBlank { "Untitled Note" },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onEditClick,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = "Edit Note",
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onDeleteClick,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete Note",
-                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+                Spacer(Modifier.width(Spacing.lg))
+                Column {
+                    Text(
+                        if (progress.total == 1) "Reading your file" else "Reading file ${progress.current} of ${progress.total}",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        "Pulling out the text, on this phone",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
-
-            if (note.content.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = note.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = formattedDate,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline
-            )
         }
     }
 }

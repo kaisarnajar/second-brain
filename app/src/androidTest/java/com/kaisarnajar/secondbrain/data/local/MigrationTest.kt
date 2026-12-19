@@ -1,0 +1,41 @@
+package com.kaisarnajar.secondbrain.data.local
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MigrationTest {
+
+    private val dbName = "migration-test"
+
+    @get:Rule
+    val helper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        AppDatabase::class.java
+    )
+
+    @Test
+    fun migrate1To2_keepsNotesAndFillsNewColumns() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL("INSERT INTO notes (id, title, content, timestamp) VALUES (1, 'Old', 'Body', 1234)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 2, true, MIGRATION_1_2)
+
+        db.query("SELECT title, content, pinned, tags, source, createdAt FROM notes WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("Old", it.getString(0))
+            assertEquals("Body", it.getString(1))
+            assertEquals(0, it.getInt(2))
+            assertEquals("", it.getString(3))
+            assertEquals("", it.getString(4))
+            assertEquals(1234L, it.getLong(5))
+        }
+    }
+}

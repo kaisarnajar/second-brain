@@ -1,0 +1,148 @@
+package com.kaisarnajar.secondbrain.ui.screens
+
+import android.content.Context
+import android.os.Build
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.kaisarnajar.secondbrain.data.settings.ThemeMode
+import com.kaisarnajar.secondbrain.ui.components.ScreenHeader
+import com.kaisarnajar.secondbrain.ui.components.SettingsDivider
+import com.kaisarnajar.secondbrain.ui.components.SettingsGroup
+import com.kaisarnajar.secondbrain.ui.components.SettingsRow
+import com.kaisarnajar.secondbrain.ui.theme.Spacing
+import com.kaisarnajar.secondbrain.viewmodel.SettingsViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+    val themeMode by viewModel.themeMode.collectAsState()
+    val wallpaperColors by viewModel.wallpaperColors.collectAsState()
+    val context = LocalContext.current
+    var showLicenses by remember { mutableStateOf(false) }
+
+    Scaffold { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+        ) {
+            ScreenHeader(title = "Settings", eyebrow = "Second Brain")
+            Column(Modifier.padding(horizontal = Spacing.lg)) {
+                SettingsGroup("Appearance") {
+                    SettingsRow(
+                        icon = Icons.Outlined.Palette,
+                        title = "Theme",
+                        description = "Light, dark, or follow your phone"
+                    ) {
+                        val options = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark")
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            options.forEachIndexed { index, (mode, label) ->
+                                SegmentedButton(
+                                    selected = themeMode == mode,
+                                    onClick = { viewModel.setThemeMode(mode) },
+                                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                ) { Text(label) }
+                            }
+                        }
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        SettingsDivider()
+                        SettingsRow(
+                            icon = Icons.Outlined.Wallpaper,
+                            title = "Wallpaper colors",
+                            description = "Use your wallpaper's colors instead of the Second Brain palette",
+                            onClick = { viewModel.setWallpaperColors(!wallpaperColors) },
+                            trailing = { Switch(checked = wallpaperColors, onCheckedChange = viewModel::setWallpaperColors) }
+                        )
+                    }
+                }
+
+                SettingsGroup("About") {
+                    SettingsRow(
+                        icon = Icons.Outlined.Lock,
+                        iconTint = MaterialTheme.colorScheme.secondary,
+                        title = "Private by design",
+                        description = "Your notes, search index and AI answers never leave this phone."
+                    )
+                    SettingsDivider()
+                    SettingsRow(
+                        icon = Icons.Outlined.Info,
+                        iconTint = MaterialTheme.colorScheme.secondary,
+                        title = "Version",
+                        description = remember { appVersion(context) }
+                    )
+                    SettingsDivider()
+                    SettingsRow(
+                        icon = Icons.Outlined.Description,
+                        iconTint = MaterialTheme.colorScheme.secondary,
+                        title = "Open-source licenses",
+                        description = "Fonts and libraries used by Second Brain",
+                        onClick = { showLicenses = true }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showLicenses) {
+        val text = remember {
+            runCatching {
+                context.assets.open("licenses/PlusJakartaSans-OFL.txt").bufferedReader().use { it.readText() }
+            }.getOrDefault("")
+        }
+        AlertDialog(
+            onDismissRequest = { showLicenses = false },
+            title = { Text("Plus Jakarta Sans") },
+            text = {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                )
+            },
+            confirmButton = { TextButton(onClick = { showLicenses = false }) { Text("Close") } }
+        )
+    }
+}
+
+private fun appVersion(context: Context): String = runCatching {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName
+}.getOrNull() ?: "Unknown"

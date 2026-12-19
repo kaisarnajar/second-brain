@@ -1,5 +1,6 @@
 package com.kaisarnajar.secondbrain.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -9,5 +10,16 @@ data class NoteEntity(
     val id: Long = 0,
     val title: String,
     val content: String,
-    val timestamp: Long = System.currentTimeMillis()
+    /** Last time the note was changed. */
+    val timestamp: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0")
+    val pinned: Boolean = false,
+    /** Tags encoded by [NoteTags]: ",work,ideas," (empty string for none). */
+    @ColumnInfo(defaultValue = "")
+    val tags: String = "",
+    /** Where an imported note came from, e.g. "trip-notes.pdf · PDF". Empty for typed notes. */
+    @ColumnInfo(defaultValue = "")
+    val source: String = "",
+    @ColumnInfo(defaultValue = "0")
+    val createdAt: Long = System.currentTimeMillis()
 )

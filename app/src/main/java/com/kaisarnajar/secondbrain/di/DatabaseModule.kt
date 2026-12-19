@@ -2,6 +2,7 @@ package com.kaisarnajar.secondbrain.di
 
 import android.content.Context
 import androidx.room.Room
+import com.kaisarnajar.secondbrain.data.local.ALL_MIGRATIONS
 import com.kaisarnajar.secondbrain.data.local.AppDatabase
 import com.kaisarnajar.secondbrain.data.local.NoteDao
 import dagger.Module
@@ -24,7 +25,9 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "second_brain_db"
-        ).fallbackToDestructiveMigration().build()
+        )
+            .addMigrations(*ALL_MIGRATIONS)
+            .build()
     }
 
     @Provides

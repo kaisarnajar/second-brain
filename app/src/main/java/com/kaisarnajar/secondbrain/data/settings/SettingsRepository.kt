@@ -1,0 +1,50 @@
+package com.kaisarnajar.secondbrain.data.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+@Singleton
+class SettingsRepository @Inject constructor(
+    @ApplicationContext private val context: Context
+) {
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
+        val WELCOME_DONE = booleanPreferencesKey("welcome_done")
+    }
+
+    val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { prefs ->
+        prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM
+    }
+
+    val wallpaperColors: Flow<Boolean> = context.settingsDataStore.data.map { it[Keys.WALLPAPER_COLORS] ?: false }
+
+    /** False until the first-launch welcome has been seen. */
+    val welcomeDone: Flow<Boolean> = context.settingsDataStore.data.map { it[Keys.WELCOME_DONE] ?: false }
+
+    suspend fun setWelcomeDone() {
+        context.settingsDataStore.edit { it[Keys.WELCOME_DONE] = true }
+    }
+
+    suspend fun setWallpaperColors(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.WALLPAPER_COLORS] = enabled }
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+}
