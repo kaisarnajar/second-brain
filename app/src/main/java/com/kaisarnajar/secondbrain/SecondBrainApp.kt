@@ -23,6 +23,9 @@ class SecondBrainApp : Application() {
         super.onCreate()
         searchIndex.start(appScope)
         searchIndex.requestIndexing() // Catch up on anything changed while the app was closed.
-        appScope.launch { attachments.emptyTrash() } // Originals of notes deleted last time.
+        appScope.launch {
+            attachments.emptyTrash() // Originals of notes deleted last time.
+            attachments.encryptExisting() // Originals kept before they were encrypted.
+        }
     }
 }

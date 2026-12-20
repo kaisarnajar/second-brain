@@ -58,7 +58,8 @@ class NotesViewModel @Inject constructor(
     /** The original files kept with [noteId]. */
     fun attachments(noteId: Long): Flow<List<AttachmentEntity>> = attachmentStore.observeForNote(noteId)
 
-    fun fileOf(attachment: AttachmentEntity): java.io.File = attachmentStore.fileOf(attachment)
+    /** A plain copy of a kept original, to show it or open it in another app. */
+    suspend fun plainCopy(attachment: AttachmentEntity): java.io.File? = attachmentStore.plainCopy(attachment)
 
     /**
      * Saves a voice note: the words as the note, the recording ([pcm], deleted after) kept

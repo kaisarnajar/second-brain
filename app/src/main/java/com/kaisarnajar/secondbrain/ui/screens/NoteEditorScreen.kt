@@ -239,7 +239,7 @@ fun NoteEditorScreen(
                 val attachments by remember(current.id) { viewModel.attachments(current.id) }.collectAsState(emptyList())
                 ReadingBody(
                     current, related, onOpenNote, Modifier.padding(innerPadding),
-                    originals = { attachments.forEach { OriginalCard(it, viewModel.fileOf(it)) } }
+                    originals = { attachments.forEach { OriginalCard(it) { viewModel.plainCopy(it) } } }
                 )
                 ReadingBar(
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
@@ -345,11 +345,13 @@ private fun ReadingBody(
 
 /** The original file kept with the note: a picture of it, its name and size, and Open original. */
 @Composable
-private fun OriginalCard(attachment: AttachmentEntity, file: java.io.File) {
+private fun OriginalCard(attachment: AttachmentEntity, plainCopy: suspend () -> java.io.File?) {
     val context = LocalContext.current
     val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { 340.dp.roundToPx() }
-    val thumbnail by produceState<android.graphics.Bitmap?>(null, attachment.id) {
-        value = AttachmentPreview.thumbnail(file, attachment.mimeType, widthPx)
+    // The original is stored encrypted: a plain copy is made in the cache to show and open it.
+    val file by produceState<java.io.File?>(null, attachment.id) { value = plainCopy() }
+    val thumbnail by produceState<android.graphics.Bitmap?>(null, file) {
+        value = file?.let { AttachmentPreview.thumbnail(it, attachment.mimeType, widthPx) }
     }
     var cantOpen by remember { mutableStateOf(false) }
     Column(
@@ -386,7 +388,7 @@ private fun OriginalCard(attachment: AttachmentEntity, file: java.io.File) {
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            TextButton(onClick = { cantOpen = !AttachmentPreview.open(context, file, attachment.mimeType) }) {
+            TextButton(enabled = file != null, onClick = { cantOpen = file?.let { AttachmentPreview.open(context, it, attachment.mimeType) } != true }) {
                 Text("Open original")
             }
         }

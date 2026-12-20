@@ -11,12 +11,12 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * The key that encrypts the notes database.
+ * A key that encrypts the app's data: one for the notes database, one for kept originals.
  *
  * It's 32 random bytes, made once. They're kept in [file] only after being sealed with an
  * AES key that lives in the phone's Android Keystore and can't be copied off the phone.
  */
-class DatabaseKey(private val file: File) {
+class SealedKey(private val file: File) {
 
     /** The key, made on first use. */
     @Synchronized

@@ -10,7 +10,7 @@ import com.kaisarnajar.secondbrain.data.local.ChunkDao
 import com.kaisarnajar.secondbrain.data.local.ConversationDao
 import com.kaisarnajar.secondbrain.data.local.DatabaseEncryption
 import com.kaisarnajar.secondbrain.data.local.NoteDao
-import com.kaisarnajar.secondbrain.security.DatabaseKey
+import com.kaisarnajar.secondbrain.security.SealedKey
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -30,14 +30,14 @@ object DatabaseModule {
         @ApplicationContext context: Context
     ): AppDatabase {
         val file = context.getDatabasePath(DATABASE_NAME)
-        val key = DatabaseKey(File(context.noBackupFilesDir, "database.key"))
+        val key = SealedKey(File(context.noBackupFilesDir, "database.key"))
         if (DatabaseEncryption.stateOf(file) == DatabaseEncryption.State.ENCRYPTED && !key.exists()) {
             // Encrypted with a key this phone doesn't have (moved from another phone): it can't be
             // read. Keep it aside rather than delete it, and start with an empty one.
             Log.w(TAG, "Notes database can't be opened without its key; kept aside")
             file.renameTo(File(file.path + ".unreadable"))
         }
-        val passphrase = DatabaseKey.passphrase(key.get())
+        val passphrase = SealedKey.passphrase(key.get())
         try {
             DatabaseEncryption.encrypt(file, passphrase)
         } catch (e: Exception) {

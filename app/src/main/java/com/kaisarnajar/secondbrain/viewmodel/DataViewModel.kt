@@ -64,7 +64,7 @@ class DataViewModel @Inject constructor(
         withContext(Dispatchers.IO) {
             context.contentResolver.openOutputStream(uri, "wt")!!.use { out ->
                 NoteBackup.write(all, out) { note ->
-                    byNote[note.id].orEmpty().map { NoteBackup.Original(it.fileName, attachments.fileOf(it)) }
+                    byNote[note.id].orEmpty().map { NoteBackup.Original(it.fileName, attachments.fileOf(it)) { attachments.openStream(it) } }
                         .filter { it.file.exists() }
                 }
             }

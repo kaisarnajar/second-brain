@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the kept originals can be handed to another app, and only when the user opens one. -->
+<!--
+    Only a kept original the user opens can be handed to another app: its plain copy, made in
+    the cache when shown and removed at the next start. The stored originals stay encrypted.
+-->
 <paths>
-    <files-path name="attachments" path="attachments/" />
+    <cache-path name="opened" path="opened/" />
 </paths>

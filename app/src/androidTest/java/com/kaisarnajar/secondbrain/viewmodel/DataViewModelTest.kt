@@ -57,7 +57,10 @@ class DataViewModelTest {
     }
 
     /** Each database gets its own stand-in files folder. */
-    private fun store(db: AppDatabase) = AttachmentStore(context, db.attachmentDao(), File(filesDir, if (db === source) "source" else "target"))
+    private fun store(db: AppDatabase): AttachmentStore {
+        val dir = File(filesDir, if (db === source) "source" else "target")
+        return AttachmentStore(context, db.attachmentDao(), dir, File(dir, "cache")) { ByteArray(32) { 3 } }
+    }
 
     private fun viewModel(db: AppDatabase) = DataViewModel(
         context,
@@ -98,7 +101,8 @@ class DataViewModelTest {
         assertEquals(setOf("Car" to false, "Cake" to true), titles)
         val restoredPhoto = store(target).all().single()
         assertEquals("cake.jpg", restoredPhoto.fileName)
-        assertEquals(listOf<Byte>(7, 7), store(target).fileOf(restoredPhoto).readBytes().toList())
+        assertEquals(listOf<Byte>(7, 7), store(target).openStream(restoredPhoto).use { it.readBytes() }.toList())
+        assertTrue("Kept encrypted", com.kaisarnajar.secondbrain.security.FileCipher.isEncrypted(store(target).fileOf(restoredPhoto)))
     }
 
     @Test

@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.kaisarnajar.secondbrain.security.DatabaseKey
+import com.kaisarnajar.secondbrain.security.SealedKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
@@ -48,14 +48,14 @@ class DatabaseEncryptionTest {
         }
         assertEquals(DatabaseEncryption.State.PLAIN, DatabaseEncryption.stateOf(file))
 
-        val passphrase = DatabaseKey.passphrase(DatabaseKey(keyFile).get())
+        val passphrase = SealedKey.passphrase(SealedKey(keyFile).get())
         assertTrue(DatabaseEncryption.encrypt(file, passphrase))
         assertEquals(DatabaseEncryption.State.ENCRYPTED, DatabaseEncryption.stateOf(file))
         assertFalse("The words are no longer readable in the file", file.readText(Charsets.ISO_8859_1).contains("tomatoes"))
         assertFalse("Second run does nothing", DatabaseEncryption.encrypt(file, passphrase))
 
         // The same key, read back from its sealed file, opens it with every note there.
-        val again = DatabaseKey.passphrase(DatabaseKey(keyFile).get())
+        val again = SealedKey.passphrase(SealedKey(keyFile).get())
         room(again).apply {
             val notes = noteDao().getAllNotes().first()
             assertEquals(setOf("Garden", "Books"), notes.map { it.title }.toSet())
@@ -65,9 +65,9 @@ class DatabaseEncryptionTest {
 
     @Test
     fun wrongKeyCannotOpen() = runBlocking<Unit> {
-        val passphrase = DatabaseKey.passphrase(DatabaseKey(keyFile).get())
+        val passphrase = SealedKey.passphrase(SealedKey(keyFile).get())
         room(passphrase).apply { noteDao().insertNote(NoteEntity(title = "Secret", content = "x")); close() }
-        val wrong = DatabaseKey.passphrase(ByteArray(32) { 7 })
+        val wrong = SealedKey.passphrase(ByteArray(32) { 7 })
         try {
             room(wrong).apply { noteDao().getNoteById(1); close() }
             fail("Opened with the wrong key")

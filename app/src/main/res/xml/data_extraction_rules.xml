@@ -2,7 +2,8 @@
 <!--
     Notes stay on this phone: nothing goes to cloud backup. The notes database is encrypted
     with a key that never leaves this phone, so moving to a new phone with a cable or Wi-Fi
-    transfer can't bring it along either: use Back up notes and Restore from backup. Settings
+    transfer can't bring it along either, nor the kept originals, encrypted the same way: use
+    Back up notes and Restore from backup. Settings
     move; the AI models don't, as they are gigabytes and can be downloaded again.
 -->
 <data-extraction-rules>
@@ -10,11 +11,13 @@
         <exclude domain="root" />
         <exclude domain="file" />
         <exclude domain="database" />
+        <exclude domain="file" path="attachments/" />
         <exclude domain="sharedpref" />
         <exclude domain="external" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="models/" />
         <exclude domain="database" />
+        <exclude domain="file" path="attachments/" />
     </device-transfer>
 </data-extraction-rules>

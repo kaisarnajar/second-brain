@@ -37,7 +37,8 @@ object NoteBackup {
     private const val MAX_FILE_BYTES = 5_000_000
 
     /** An original file to put in the backup: its name and where it is now. */
-    data class Original(val name: String, val file: File)
+    /** A kept original: its name and how to read its plain bytes (the file, unless given). */
+    data class Original(val name: String, val file: File, val open: () -> InputStream = { file.inputStream() })
 
     /** A note read back from a backup, with its originals copied out to temporary files. */
     data class Restored(val note: NoteEntity, val originals: List<Original>)
@@ -58,7 +59,7 @@ object NoteBackup {
                 val folder = ORIGINALS + name.removeSuffix(".md") + "/"
                 originals(note).forEach { original ->
                     zip.putNextEntry(ZipEntry(folder + safeName(original.name)))
-                    original.file.inputStream().use { it.copyTo(zip) }
+                    original.open().use { it.copyTo(zip) }
                     zip.closeEntry()
                 }
             }
