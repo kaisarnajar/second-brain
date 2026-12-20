@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -40,6 +42,7 @@ import com.kaisarnajar.secondbrain.ui.theme.Mono
 import com.kaisarnajar.secondbrain.util.Citations
 import androidx.compose.ui.unit.dp
 import com.kaisarnajar.secondbrain.util.Markdown
+import com.kaisarnajar.secondbrain.ui.theme.Hairline
 
 /**
  * Renders a note's Markdown as Compose text. With [onCitation], citations like [1] in an
@@ -111,6 +114,74 @@ fun MarkdownText(
                         .padding(12.dp)
                 )
                 Markdown.Block.Rule -> HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                is Markdown.Block.Table -> MarkdownTable(
+                    header = block.header.map { inline(it, colors.primary, codeBackground, cites, onNoteLink) },
+                    rows = block.rows.map { row -> row.map { inline(it, colors.primary, codeBackground, cites, onNoteLink) } },
+                    style = bodyStyle.copy(fontSize = typography.bodyMedium.fontSize, lineHeight = typography.bodyMedium.lineHeight)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A table: columns as wide as their widest cell (up to a limit, then the text wraps), a bold
+ * header over a hairline, and hairlines between rows. Wide tables scroll sideways.
+ */
+@Composable
+private fun MarkdownTable(header: List<AnnotatedString>, rows: List<List<AnnotatedString>>, style: TextStyle) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val columns = header.size
+    val all = listOf(header) + rows
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .semantics { contentDescription = "Table, ${rows.size} rows, $columns columns" }
+    ) {
+        androidx.compose.ui.layout.Layout(
+            content = {
+                all.forEachIndexed { r, row ->
+                    row.forEach { cell ->
+                        Text(
+                            cell,
+                            style = if (r == 0) style.copy(fontWeight = FontWeight.SemiBold) else style,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
+                    }
+                    // A rule under every row; heavier under the header.
+                    HorizontalDivider(thickness = if (r == 0) 1.5.dp else Hairline, color = line)
+                }
+            }
+        ) { measurables, constraints ->
+            val maxCell = 240.dp.roundToPx()
+            val stride = columns + 1
+            // Widths: each column as wide as its widest cell, capped.
+            val widths = IntArray(columns)
+            all.indices.forEach { r ->
+                (0 until columns).forEach { c ->
+                    val w = measurables[r * stride + c].maxIntrinsicWidth(Int.MAX_VALUE).coerceAtMost(maxCell)
+                    if (w > widths[c]) widths[c] = w
+                }
+            }
+            val total = widths.sum()
+            val placeables = all.indices.map { r ->
+                (0 until columns).map { c ->
+                    measurables[r * stride + c].measure(androidx.compose.ui.unit.Constraints.fixedWidth(widths[c]))
+                }
+            }
+            val rules = all.indices.map { r -> measurables[r * stride + columns].measure(androidx.compose.ui.unit.Constraints.fixedWidth(total)) }
+            val heights = placeables.map { row -> row.maxOf { it.height } }
+            val height = heights.sum() + rules.sumOf { it.height }
+            layout(total, height) {
+                var y = 0
+                placeables.forEachIndexed { r, row ->
+                    var x = 0
+                    row.forEachIndexed { c, p -> p.placeRelative(x, y); x += widths[c] }
+                    y += heights[r]
+                    rules[r].placeRelative(0, y)
+                    y += rules[r].height
+                }
             }
         }
     }

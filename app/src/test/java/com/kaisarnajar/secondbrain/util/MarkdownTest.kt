@@ -3,6 +3,7 @@ package com.kaisarnajar.secondbrain.util
 import com.kaisarnajar.secondbrain.util.Markdown.Block
 import com.kaisarnajar.secondbrain.util.Markdown.Inline
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkdownTest {
@@ -62,5 +63,23 @@ class MarkdownTest {
             "Title\nSome bold text\n• item",
             Markdown.toPlainText("# Title\n\nSome **bold** text\n\n- item\n---")
         )
+    }
+
+    @Test
+    fun pipeTablesBecomeTables() {
+        val blocks = Markdown.parse("Prices:\n| Seed | Price |\n|---|:---:|\n| **Basil** | ₹300 |\n| Beans \\| peas | ₹540 |\n\nAfter")
+        assertEquals(3, blocks.size)
+        val table = blocks[1] as Markdown.Block.Table
+        assertEquals(listOf("Seed", "Price"), table.header.map { cell -> cell.joinToString("") { it.text } })
+        assertEquals(2, table.rows.size)
+        assertEquals("Basil", table.rows[0][0].single().text)
+        assertTrue(table.rows[0][0].single().bold)
+        assertEquals("Beans | peas", table.rows[1][0].joinToString("") { it.text })
+        assertEquals("Seed | Price\nBasil | ₹300\nBeans | peas | ₹540", Markdown.toPlainText("| Seed | Price |\n|---|---|\n| Basil | ₹300 |\n| Beans \\| peas | ₹540 |"))
+    }
+
+    @Test
+    fun aPipeWithoutADividerIsText() {
+        assertTrue(Markdown.parse("| not a table |\nstill text").single() is Markdown.Block.Paragraph)
     }
 }
