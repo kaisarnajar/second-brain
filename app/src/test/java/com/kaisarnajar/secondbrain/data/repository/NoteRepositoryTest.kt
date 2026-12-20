@@ -113,6 +113,18 @@ private class FakeNoteDao : NoteDao {
         })
     }
 
+    override suspend fun findByTitle(title: String): NoteEntity? =
+        notesMap.values.filter { it.title.equals(title, true) }.maxByOrNull { it.timestamp }
+
+    override fun observeLinksTo(id: Long, title: String): Flow<List<NoteEntity>> =
+        flowOf(notesMap.values.filter { it.id != id && it.content.contains("[[$title]]", true) })
+
+    override suspend fun linksTo(id: Long, title: String): List<NoteEntity> =
+        notesMap.values.filter { it.id != id && it.content.contains("[[$title]]", true) }
+
+    override suspend fun titlesMatching(typed: String): List<String> =
+        notesMap.values.filter { it.title.isNotEmpty() && it.title.contains(typed, true) }.map { it.title }.take(8)
+
     override fun observeTagColumns(): Flow<List<String>> {
         return flowOf(notesMap.values.map { it.tags }.filter { it.isNotEmpty() })
     }

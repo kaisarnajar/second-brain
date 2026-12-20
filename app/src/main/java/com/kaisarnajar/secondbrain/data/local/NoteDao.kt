@@ -36,6 +36,27 @@ interface NoteDao {
     )
     fun observeNotes(query: String, tag: String, folder: Long = FOLDER_ANY): Flow<List<NoteEntity>>
 
+    /** The newest note with this title, ignoring case: where a `[[link]]` leads. */
+    @Query("SELECT * FROM notes WHERE title = :title COLLATE NOCASE ORDER BY timestamp DESC LIMIT 1")
+    suspend fun findByTitle(title: String): NoteEntity?
+
+    /** Notes other than [id] that link to [title] with `[[title]]` (case ignored for A–Z). */
+    @Query(
+        """
+        SELECT * FROM notes
+        WHERE id != :id AND instr(lower(content), lower('[[' || :title || ']]')) > 0
+        ORDER BY timestamp DESC
+        """
+    )
+    fun observeLinksTo(id: Long, title: String): Flow<List<NoteEntity>>
+
+    @Query("SELECT * FROM notes WHERE id != :id AND instr(lower(content), lower('[[' || :title || ']]')) > 0")
+    suspend fun linksTo(id: Long, title: String): List<NoteEntity>
+
+    /** Titles to offer while typing a link, newest first. */
+    @Query("SELECT title FROM notes WHERE title != '' AND title LIKE '%' || :typed || '%' ORDER BY timestamp DESC LIMIT 8")
+    suspend fun titlesMatching(typed: String): List<String>
+
     @Query("SELECT tags FROM notes WHERE tags != ''")
     fun observeTagColumns(): Flow<List<String>>
 

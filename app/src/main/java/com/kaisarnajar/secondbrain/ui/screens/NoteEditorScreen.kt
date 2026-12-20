@@ -118,6 +118,10 @@ import com.kaisarnajar.secondbrain.ui.theme.Spacing
 import com.kaisarnajar.secondbrain.util.DateLabels
 import com.kaisarnajar.secondbrain.util.EditState
 import com.kaisarnajar.secondbrain.util.MarkdownEditing
+import com.kaisarnajar.secondbrain.util.NoteLinks
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.foundation.horizontalScroll
 import com.kaisarnajar.secondbrain.util.shareNote
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 import kotlinx.coroutines.launch
@@ -150,14 +154,26 @@ fun NoteEditorScreen(
 
     suspend fun reload() {
         if (isNewNote) return
-        viewModel.getNoteById(noteId!!)?.let {
-            note = it
-            title = it.title
-            content = TextFieldValue(it.content)
-            tags = it.tagList
+        val found = viewModel.getNoteById(noteId!!)
+        if (found == null) {
+            // Deleted meanwhile, e.g. a note further back after following links: leave.
+            onNavigateBack()
+            return
         }
+        note = found
+        title = found.title
+        content = TextFieldValue(found.content)
+        tags = found.tagList
     }
     LaunchedEffect(noteId) { reload() }
+
+    var missingLink by remember { mutableStateOf<String?>(null) }
+    val openLink: (String) -> Unit = { linked ->
+        scope.launch {
+            val target = viewModel.noteTitled(linked)
+            if (target != null) onOpenNote(target.id) else missingLink = linked
+        }
+    }
 
     var related by remember { mutableStateOf(emptyList<Pair<NoteEntity, Float>>()) }
     LaunchedEffect(noteId, note?.timestamp) {
@@ -232,15 +248,19 @@ fun NoteEditorScreen(
                 tags = tags,
                 onTagsChange = { tags = it },
                 content = content,
-                onContentChange = { content = it }
+                onContentChange = { content = it },
+                linkSuggestions = { typed -> viewModel.linkSuggestions(typed, title) }
             )
         } else note?.let { current ->
             Box(Modifier.fillMaxSize()) {
                 val attachments by remember(current.id) { viewModel.attachments(current.id) }.collectAsState(emptyList())
                 val folderNames by viewModel.folderNames.collectAsState()
+                val backlinks by remember(current.id, current.title) { viewModel.backlinks(current) }.collectAsState(emptyList())
                 ReadingBody(
                     current, related, onOpenNote, Modifier.padding(innerPadding),
                     folder = current.folderId?.let { folderNames[it] },
+                    backlinks = backlinks,
+                    onNoteLink = openLink,
                     originals = { attachments.forEach { OriginalCard(it) { viewModel.plainCopy(it) } } }
                 )
                 ReadingBar(
@@ -298,6 +318,20 @@ fun NoteEditorScreen(
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
         )
     }
+    missingLink?.let { linked ->
+        AppDialog(
+            onDismissRequest = { missingLink = null },
+            title = { Text("No note called “$linked”") },
+            text = { Text("Make one now? It starts empty, and this link leads to it.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    missingLink = null
+                    scope.launch { onOpenNote(viewModel.createLinkedNote(linked)) }
+                }) { Text("Make the note") }
+            },
+            dismissButton = { TextButton(onClick = { missingLink = null }) { Text("Cancel") } }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -308,6 +342,8 @@ private fun ReadingBody(
     onOpenNote: (Long) -> Unit,
     modifier: Modifier = Modifier,
     folder: String? = null,
+    backlinks: List<NoteEntity> = emptyList(),
+    onNoteLink: ((String) -> Unit)? = null,
     originals: @Composable () -> Unit = {}
 ) {
     SelectionContainer(modifier.fillMaxSize()) {
@@ -337,10 +373,16 @@ private fun ReadingBody(
             if (note.content.isBlank()) {
                 Text("This note is empty.", style = AppType.reading, color = MaterialTheme.colorScheme.outline)
             } else {
-                MarkdownText(note.content, bodyStyle = AppType.reading)
+                MarkdownText(note.content, bodyStyle = AppType.reading, onNoteLink = onNoteLink)
             }
-            if (related.isNotEmpty()) {
-                RelatedNotes(related, onOpenNote)
+            if (backlinks.isNotEmpty()) {
+                NoteList("Linked from", Icons.Outlined.Link, backlinks.map { it to null }, onOpenNote)
+            }
+            // Notes already linked from here aren't repeated as related.
+            val shown = backlinks.map { it.id }.toSet()
+            val relatedOnly = related.filter { it.first.id !in shown }
+            if (relatedOnly.isNotEmpty()) {
+                NoteList("Related notes", Icons.Outlined.AutoAwesome, relatedOnly, onOpenNote)
             }
         }
     }
@@ -408,9 +450,9 @@ private fun OriginalCard(attachment: AttachmentEntity, plainCopy: suspend () -> 
 
 /** Notes about similar things, found by meaning, with how close each is. Tapping one opens it. */
 @Composable
-private fun RelatedNotes(notes: List<Pair<NoteEntity, Float>>, onOpen: (Long) -> Unit) {
+private fun NoteList(heading: String, icon: ImageVector, notes: List<Pair<NoteEntity, Float?>>, onOpen: (Long) -> Unit) {
     Column(Modifier.padding(top = 48.dp)) {
-        SectionHeader("Related notes", icon = Icons.Outlined.AutoAwesome, count = notes.size)
+        SectionHeader(heading, icon = icon, count = notes.size)
         notes.forEach { (other, score) ->
             Column(
                 Modifier
@@ -439,11 +481,13 @@ private fun RelatedNotes(notes: List<Pair<NoteEntity, Float>>, onOpen: (Long) ->
                             )
                         }
                     }
-                    AiLabel(
-                        "%.2f".format(score),
-                        Modifier.padding(start = Spacing.md, top = 4.dp),
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    if (score != null) {
+                        AiLabel(
+                            "%.2f".format(score),
+                            Modifier.padding(start = Spacing.md, top = 4.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
                 RowDivider()
             }
@@ -515,8 +559,13 @@ private fun EditorBody(
     onTagsChange: (List<String>) -> Unit,
     content: TextFieldValue,
     onContentChange: (TextFieldValue) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    linkSuggestions: suspend (String) -> List<String> = { emptyList() }
 ) {
+    val typingLink = NoteLinks.typing(EditState(content.text, content.selection.min, content.selection.max))
+    val suggestions by produceState(emptyList<String>(), typingLink) {
+        value = if (typingLink == null) emptyList() else linkSuggestions(typingLink)
+    }
     val plain = TextFieldDefaults.colors(
         focusedContainerColor = Color.Transparent,
         unfocusedContainerColor = Color.Transparent,
@@ -555,6 +604,16 @@ private fun EditorBody(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+        if (typingLink != null) {
+            LinkSuggestions(
+                typed = typingLink,
+                titles = suggestions,
+                onPick = { picked ->
+                    val result = NoteLinks.complete(EditState(content.text, content.selection.min), picked)
+                    onContentChange(TextFieldValue(result.text, TextRange(result.start, result.end)))
+                }
+            )
+        }
         FormattingToolbar(
             onAction = { transform ->
                 val sel = content.selection
@@ -579,6 +638,39 @@ private fun FormattingToolbar(onAction: ((EditState) -> EditState) -> Unit) {
             ToolButton(Icons.AutoMirrored.Filled.FormatListBulleted, "Bulleted list") { onAction { MarkdownEditing.toggleLinePrefix(it, "- ") } }
             ToolButton(Icons.Filled.FormatListNumbered, "Numbered list") { onAction { MarkdownEditing.toggleLinePrefix(it, "1. ") } }
             ToolButton(Icons.Filled.FormatQuote, "Quote") { onAction { MarkdownEditing.toggleLinePrefix(it, "> ") } }
+            ToolButton(Icons.Outlined.Link, "Link to a note") { onAction { NoteLinks.start(it) } }
+        }
+    }
+}
+
+/** Notes to link to while `[[` is being typed; the typed words can become a new title too. */
+@Composable
+private fun LinkSuggestions(typed: String, titles: List<String>, onPick: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        RowDivider()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AiLabel("Link to")
+            titles.forEach { title ->
+                SuggestionChip(onClick = { onPick(title) }, label = { Text(title, maxLines = 1) }, shape = CircleShape)
+            }
+            val clean = typed.trim()
+            if (clean.isNotEmpty() && titles.none { it.equals(clean, ignoreCase = true) }) {
+                SuggestionChip(
+                    onClick = { onPick(clean) },
+                    label = { Text("New: $clean", maxLines = 1, color = MaterialTheme.colorScheme.primary) },
+                    shape = CircleShape
+                )
+            }
+            if (titles.isEmpty() && clean.isEmpty()) {
+                Text("Type a note's title", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

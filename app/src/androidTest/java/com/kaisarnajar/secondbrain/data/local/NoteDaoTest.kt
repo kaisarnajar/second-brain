@@ -69,4 +69,14 @@ class NoteDaoTest {
         assertEquals(3, dao.observeNotes("", "", NoteDao.FOLDER_NONE).first().size)
         assertEquals(emptyList<FolderWithCount>(), folders.observeWithCounts().first())
     }
+
+    @Test
+    fun linksFindTheirNoteAndItsBacklinks() = runBlocking {
+        val plan = dao.insertNote(NoteEntity(title = "Garden plan", content = "Beds by the wall"))
+        dao.insertNote(NoteEntity(title = "Seeds", content = "For the [[garden PLAN]]: tomatoes"))
+        dao.insertNote(NoteEntity(title = "Other", content = "Nothing about [[Garden plans]]"))
+        assertEquals(plan, dao.findByTitle("GARDEN plan")?.id)
+        assertEquals(listOf("Seeds"), dao.observeLinksTo(plan, "Garden plan").first().map { it.title })
+        assertEquals(listOf("Garden plan"), dao.titlesMatching("plan").filter { it.startsWith("Garden") })
+    }
 }

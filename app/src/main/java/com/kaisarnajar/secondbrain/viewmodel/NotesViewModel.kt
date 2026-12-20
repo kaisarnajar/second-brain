@@ -9,6 +9,7 @@ import com.kaisarnajar.secondbrain.data.local.FolderEntity
 import com.kaisarnajar.secondbrain.data.local.FolderNames
 import com.kaisarnajar.secondbrain.data.local.FolderWithCount
 import com.kaisarnajar.secondbrain.data.local.NoteDao
+import com.kaisarnajar.secondbrain.util.NoteLinks
 import com.kaisarnajar.secondbrain.data.local.NoteTags
 import com.kaisarnajar.secondbrain.data.AttachmentStore
 import com.kaisarnajar.secondbrain.data.local.AttachmentEntity
@@ -103,6 +104,21 @@ class NotesViewModel @Inject constructor(
             if (_selectedFolder.value == id) _selectedFolder.value = NoteDao.FOLDER_ANY
         }
     }
+
+    /** Notes that link to this one with `[[its title]]`. */
+    fun backlinks(note: NoteEntity): Flow<List<NoteEntity>> =
+        if (note.title.isBlank()) flowOf(emptyList()) else repository.observeLinksTo(note.id, note.title)
+
+    /** Where a `[[title]]` link leads, if there's a note with that title. */
+    suspend fun noteTitled(title: String): NoteEntity? = repository.findByTitle(title)
+
+    /** Titles to offer while a link is being typed, leaving out the note being written. */
+    suspend fun linkSuggestions(typed: String, exceptTitle: String): List<String> =
+        repository.titlesMatching(typed).filterNot { it.equals(exceptTitle.trim(), ignoreCase = true) }.distinctBy { it.lowercase() }
+
+    /** Makes an empty note for a link that leads nowhere yet. Gives its id. */
+    suspend fun createLinkedNote(title: String): Long =
+        repository.insertNote(NoteEntity(title = title.trim().take(NoteLinks.MAX_TITLE), content = "", timestamp = System.currentTimeMillis()))
 
     /** Puts a note in a folder, or in none with null. */
     fun moveNote(noteId: Long, folderId: Long?) {
@@ -367,6 +383,13 @@ class NotesViewModel @Inject constructor(
             } else {
                 val existing = repository.getNoteById(id)
                     ?: NoteEntity(id = id, title = "", content = "")
+                val newTitle = title.ifBlank { "Untitled Note" }
+                // Renamed: links to the old title follow the note.
+                if (existing.title.isNotBlank() && !existing.title.equals(newTitle, ignoreCase = false)) {
+                    repository.linksTo(id, existing.title).forEach { other ->
+                        repository.updateNote(other.copy(content = NoteLinks.rename(other.content, existing.title, newTitle)))
+                    }
+                }
                 repository.updateNote(
                     existing.copy(
                         title = title.ifBlank { "Untitled Note" },

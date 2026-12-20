@@ -53,4 +53,12 @@ class NoteRepositoryImpl @Inject constructor(
     override suspend fun deleteNoteById(id: Long) {
         noteDao.deleteNoteById(id)
     }
+
+    override suspend fun findByTitle(title: String): NoteEntity? = noteDao.findByTitle(title.trim())
+
+    override fun observeLinksTo(id: Long, title: String): Flow<List<NoteEntity>> = noteDao.observeLinksTo(id, title.trim())
+
+    override suspend fun linksTo(id: Long, title: String): List<NoteEntity> = noteDao.linksTo(id, title.trim())
+
+    override suspend fun titlesMatching(typed: String): List<String> = noteDao.titlesMatching(typed.trim())
 }

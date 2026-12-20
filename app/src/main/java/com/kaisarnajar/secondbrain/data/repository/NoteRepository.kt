@@ -14,4 +14,8 @@ interface NoteRepository {
     suspend fun updateNote(note: NoteEntity)
     suspend fun setPinned(id: Long, pinned: Boolean)
     suspend fun deleteNoteById(id: Long)
+    suspend fun findByTitle(title: String): NoteEntity?
+    fun observeLinksTo(id: Long, title: String): Flow<List<NoteEntity>>
+    suspend fun linksTo(id: Long, title: String): List<NoteEntity>
+    suspend fun titlesMatching(typed: String): List<String>
 }
