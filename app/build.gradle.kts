@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.kaisarnajar.secondbrain"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.kaisarnajar.secondbrain"
@@ -107,6 +107,8 @@ dependencies {
     // DataStore
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.biometric)
+    // Encrypts the notes database on the phone.
+    implementation(libs.sqlcipher.android)
 
     // On-device AI: Gemma chat models and EmbeddingGemma 2 for search, both on LiteRT-LM.
     implementation(libs.litertlm.android)

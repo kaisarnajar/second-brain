@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Notes stay on this phone: nothing goes to cloud backup. Moving to a new phone with a cable or Wi-Fi transfer brings the
-    notes and settings along, but not the AI models, which are gigabytes and can be
-    downloaded again.
+    Notes stay on this phone: nothing goes to cloud backup. The notes database is encrypted
+    with a key that never leaves this phone, so moving to a new phone with a cable or Wi-Fi
+    transfer can't bring it along either: use Back up notes and Restore from backup. Settings
+    move; the AI models don't, as they are gigabytes and can be downloaded again.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -14,5 +15,6 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="models/" />
+        <exclude domain="database" />
     </device-transfer>
 </data-extraction-rules>

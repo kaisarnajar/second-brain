@@ -1,19 +1,24 @@
 package com.kaisarnajar.secondbrain.di
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Room
 import com.kaisarnajar.secondbrain.data.local.ALL_MIGRATIONS
 import com.kaisarnajar.secondbrain.data.local.AttachmentDao
 import com.kaisarnajar.secondbrain.data.local.AppDatabase
 import com.kaisarnajar.secondbrain.data.local.ChunkDao
 import com.kaisarnajar.secondbrain.data.local.ConversationDao
+import com.kaisarnajar.secondbrain.data.local.DatabaseEncryption
 import com.kaisarnajar.secondbrain.data.local.NoteDao
+import com.kaisarnajar.secondbrain.security.DatabaseKey
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.File
 import javax.inject.Singleton
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -24,14 +29,31 @@ object DatabaseModule {
     fun provideAppDatabase(
         @ApplicationContext context: Context
     ): AppDatabase {
-        return Room.databaseBuilder(
-            context,
-            AppDatabase::class.java,
-            "second_brain_db"
-        )
+        val file = context.getDatabasePath(DATABASE_NAME)
+        val key = DatabaseKey(File(context.noBackupFilesDir, "database.key"))
+        if (DatabaseEncryption.stateOf(file) == DatabaseEncryption.State.ENCRYPTED && !key.exists()) {
+            // Encrypted with a key this phone doesn't have (moved from another phone): it can't be
+            // read. Keep it aside rather than delete it, and start with an empty one.
+            Log.w(TAG, "Notes database can't be opened without its key; kept aside")
+            file.renameTo(File(file.path + ".unreadable"))
+        }
+        val passphrase = DatabaseKey.passphrase(key.get())
+        try {
+            DatabaseEncryption.encrypt(file, passphrase)
+        } catch (e: Exception) {
+            Log.e(TAG, "Couldn't encrypt the notes database; will try again next time", e)
+        }
+        val builder = Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
             .addMigrations(*ALL_MIGRATIONS)
-            .build()
+        // Still plain only if encrypting failed above: open it as it is rather than lose the notes.
+        if (DatabaseEncryption.stateOf(file) != DatabaseEncryption.State.PLAIN) {
+            builder.openHelperFactory(SupportOpenHelperFactory(passphrase))
+        }
+        return builder.build()
     }
+
+    private const val DATABASE_NAME = "second_brain_db"
+    private const val TAG = "DatabaseModule"
 
     @Provides
     @Singleton
