@@ -21,7 +21,9 @@ object Markdown {
         val bold: Boolean = false,
         val italic: Boolean = false,
         val code: Boolean = false,
-        val url: String? = null
+        val url: String? = null,
+        /** For a link to another note, `[[Title]]`: the title. */
+        val noteLink: String? = null
     )
 
     private val heading = Regex("^(#{1,6})\\s+(.*)$")
@@ -90,7 +92,8 @@ object Markdown {
             "|\\*\\*(.+?)\\*\\*" +             // 4 bold
             "|__(.+?)__" +                     // 5 bold
             "|\\*([^*\\s][^*]*?)\\*" +         // 6 italic
-            "|(?<![\\w])_([^_\\s][^_]*?)_(?![\\w])" // 7 italic
+            "|(?<![\\w])_([^_\\s][^_]*?)_(?![\\w])" + // 7 italic
+            "|\\[\\[([^\\[\\]\\n]{1,120})]]"            // 8 link to a note
     )
 
     fun parseInline(text: String): List<Inline> {
@@ -105,7 +108,8 @@ object Markdown {
                 g[4].isNotEmpty() -> Inline(g[4], bold = true)
                 g[5].isNotEmpty() -> Inline(g[5], bold = true)
                 g[6].isNotEmpty() -> Inline(g[6], italic = true)
-                else -> Inline(g[7], italic = true)
+                g[7].isNotEmpty() -> Inline(g[7], italic = true)
+                else -> Inline(g[8].trim(), noteLink = g[8].trim())
             }
             last = m.range.last + 1
         }

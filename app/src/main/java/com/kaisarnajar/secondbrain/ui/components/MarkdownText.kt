@@ -43,7 +43,8 @@ import com.kaisarnajar.secondbrain.util.Markdown
 
 /**
  * Renders a note's Markdown as Compose text. With [onCitation], citations like [1] in an
- * answer are highlighted and tappable (only numbers in [citable]).
+ * answer are highlighted and tappable (only numbers in [citable]). With [onNoteLink], links
+ * to other notes, `[[Title]]`, are tappable.
  */
 @Composable
 fun MarkdownText(
@@ -52,7 +53,8 @@ fun MarkdownText(
     citable: Set<Int> = emptySet(),
     onCitation: ((Int) -> Unit)? = null,
     /** Style of paragraphs and list items; headings and code follow from it. */
-    bodyStyle: TextStyle = MaterialTheme.typography.bodyLarge
+    bodyStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    onNoteLink: ((String) -> Unit)? = null
 ) {
     val blocks = remember(markdown) { Markdown.parse(markdown) }
     val colors = MaterialTheme.colorScheme
@@ -64,7 +66,7 @@ fun MarkdownText(
         blocks.forEach { block ->
             when (block) {
                 is Markdown.Block.Heading -> Text(
-                    text = inline(block.text, colors.primary, codeBackground, cites),
+                    text = inline(block.text, colors.primary, codeBackground, cites, onNoteLink),
                     style = when (block.level) {
                         1 -> typography.headlineSmall
                         2 -> typography.titleLarge
@@ -73,7 +75,7 @@ fun MarkdownText(
                     modifier = Modifier.padding(top = 6.dp)
                 )
                 is Markdown.Block.Paragraph -> Text(
-                    text = inline(block.text, colors.primary, codeBackground, cites),
+                    text = inline(block.text, colors.primary, codeBackground, cites, onNoteLink),
                     style = bodyStyle
                 )
                 is Markdown.Block.ListItem -> Row {
@@ -83,7 +85,7 @@ fun MarkdownText(
                         color = colors.primary,
                         modifier = Modifier.widthIn(min = 24.dp)
                     )
-                    Text(text = inline(block.text, colors.primary, codeBackground, cites), style = bodyStyle)
+                    Text(text = inline(block.text, colors.primary, codeBackground, cites, onNoteLink), style = bodyStyle)
                 }
                 is Markdown.Block.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
                     Box(
@@ -93,7 +95,7 @@ fun MarkdownText(
                             .background(colors.primary.copy(alpha = 0.6f))
                     )
                     Text(
-                        text = inline(block.text, colors.primary, codeBackground, cites),
+                        text = inline(block.text, colors.primary, codeBackground, cites, onNoteLink),
                         style = bodyStyle.copy(fontStyle = FontStyle.Italic),
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(start = 12.dp)
@@ -120,7 +122,8 @@ private fun inline(
     parts: List<Markdown.Inline>,
     linkColor: Color,
     codeBackground: Color,
-    cites: CitationStyle? = null
+    cites: CitationStyle? = null,
+    onNoteLink: ((String) -> Unit)? = null
 ): AnnotatedString =
     buildAnnotatedString {
         parts.forEach { part ->
@@ -130,7 +133,17 @@ private fun inline(
                 fontFamily = if (part.code) Mono else null,
                 background = if (part.code) codeBackground else Color.Unspecified
             )
-            if (part.url != null) {
+            if (part.noteLink != null) {
+                // A link to another note: the accent colour with a dotted feel of a thin underline.
+                val linkStyle = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Medium)
+                if (onNoteLink != null) {
+                    withLink(LinkAnnotation.Clickable("note:${part.noteLink}", TextLinkStyles(linkStyle)) { onNoteLink(part.noteLink) }) {
+                        append(part.text)
+                    }
+                } else {
+                    withStyle(linkStyle) { append(part.text) }
+                }
+            } else if (part.url != null) {
                 withLink(
                     LinkAnnotation.Url(
                         part.url,
