@@ -53,6 +53,7 @@ class NotesViewModel @Inject constructor(
     searchIndex: SearchIndex,
     private val retriever: Retriever,
     private val hybridSearch: HybridSearch,
+    private val askScopeRequests: com.kaisarnajar.secondbrain.ask.AskScopeRequests,
     private val noteAi: NoteAi,
     models: ModelManager,
     private val attachmentStore: AttachmentStore,
@@ -285,6 +286,11 @@ class NotesViewModel @Inject constructor(
                 SmartSearch(query.text, loading = false, notes = notes, scores = scores)
             }
         )
+    }
+
+    /** Opens Ask about just this note (the caller then goes to the Ask tab). */
+    fun askAbout(note: NoteEntity) {
+        askScopeRequests.request(com.kaisarnajar.secondbrain.ask.AskScope.Note(note.id, note.title))
     }
 
     /** Notes closest in meaning to [noteId] with how close each is, best first; empty without the search model. */

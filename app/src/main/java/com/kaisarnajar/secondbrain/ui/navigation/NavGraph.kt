@@ -209,7 +209,15 @@ fun SecondBrainNavGraph(
                     initialIsEditing = isEditArg,
                     viewModel = notesViewModel,
                     onNavigateBack = { navController.popBackStack() },
-                    onOpenNote = { id -> navController.navigate("${Screen.NoteEditor}?noteId=$id&isEdit=false") }
+                    onOpenNote = { id -> navController.navigate("${Screen.NoteEditor}?noteId=$id&isEdit=false") },
+                    onAskAbout = { note ->
+                        notesViewModel.askAbout(note)
+                        navController.navigate(Screen.Ask) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
                 )
             }
         }

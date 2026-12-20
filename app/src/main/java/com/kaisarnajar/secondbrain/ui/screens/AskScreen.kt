@@ -1,5 +1,8 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import com.kaisarnajar.secondbrain.ask.AskScope
+import com.kaisarnajar.secondbrain.ui.components.AskScopeBar
+import com.kaisarnajar.secondbrain.ui.components.AskScopeSheet
 import com.kaisarnajar.secondbrain.ui.components.AppSheet
 import android.Manifest
 import android.content.Context
@@ -124,6 +127,10 @@ fun AskScreen(
     val history by viewModel.history.collectAsState()
     val suggestions by viewModel.suggestions.collectAsState()
     var showHistory by rememberSaveable { mutableStateOf(false) }
+    val scope by viewModel.scope.collectAsState()
+    var choosingScope by remember { mutableStateOf(false) }
+    val scopeRequested by viewModel.scopeRequested.collectAsState()
+    LaunchedEffect(scopeRequested) { if (scopeRequested != null) viewModel.takeScopeRequest() }
 
     // Voice questions: words appear in the box as you speak; you check them, then send.
     val context = LocalContext.current
@@ -181,6 +188,13 @@ fun AskScreen(
                 ) {
                     InkButton(onClick = onOpenModelSetup) { Text("Set up AI") }
                 }
+                state.messages.isEmpty() && scope != AskScope.All -> EmptyState(
+                    icon = Icons.AutoMirrored.Outlined.Chat,
+                    title = "Ask about ${scope.label}",
+                    message = if (scope is AskScope.Note) "Answers come only from this note. Try “Sum this up” or “What should I do next?”"
+                    else "Answers come only from the notes in ${scope.label}.",
+                    modifier = Modifier.align(Alignment.Center)
+                )
                 state.messages.isEmpty() -> EmptyState(
                     icon = Icons.AutoMirrored.Outlined.Chat,
                     title = "Ask anything about your notes",
@@ -209,7 +223,25 @@ fun AskScreen(
             )
         }
 
+        if (choosingScope) {
+            val folders by viewModel.folders.collectAsState()
+            val tags by viewModel.tags.collectAsState()
+            AskScopeSheet(
+                current = scope,
+                folders = folders,
+                tags = tags,
+                onChoose = viewModel::setScope,
+                onDismiss = { choosingScope = false }
+            )
+        }
+
         if (modelReady) {
+            AskScopeBar(
+                scope = scope,
+                onChoose = { choosingScope = true },
+                onClear = { viewModel.setScope(AskScope.All) },
+                modifier = Modifier.padding(top = Spacing.xs)
+            )
             voiceMessage?.let { VoiceMessage(it) }
             InputBar(
                 text = input,
@@ -229,7 +261,12 @@ fun AskScreen(
                     voiceMessage = null
                     if (hasMicPermission(context)) startVoice() else askMic.launch(Manifest.permission.RECORD_AUDIO)
                 },
-                onStopListening = voice::stop
+                onStopListening = voice::stop,
+                placeholder = when (scope) {
+                    AskScope.All -> "Ask about your notes"
+                    is AskScope.Note -> "Ask about this note"
+                    else -> "Ask about ${scope.label}"
+                }
             )
         }
     }
@@ -532,7 +569,8 @@ private fun InputBar(
     listening: Boolean,
     voiceLevel: () -> Float,
     onMic: () -> Unit,
-    onStopListening: () -> Unit
+    onStopListening: () -> Unit,
+    placeholder: String = "Ask about your notes"
 ) {
     Row(
         verticalAlignment = Alignment.Bottom,
@@ -543,7 +581,7 @@ private fun InputBar(
         TextField(
             value = text,
             onValueChange = onTextChange,
-            placeholder = { Text(if (listening) "Listening…" else "Ask about your notes") },
+            placeholder = { Text(if (listening) "Listening…" else placeholder) },
             maxLines = 5,
             shape = RoundedCornerShape(28.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

@@ -231,7 +231,7 @@ fun FolderNameDialog(
 }
 
 @Composable
-private fun SheetTitle(text: String) {
+internal fun SheetTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleLarge,
@@ -242,7 +242,7 @@ private fun SheetTitle(text: String) {
 }
 
 @Composable
-private fun FolderRow(
+internal fun FolderRow(
     icon: ImageVector,
     name: String,
     count: Int?,

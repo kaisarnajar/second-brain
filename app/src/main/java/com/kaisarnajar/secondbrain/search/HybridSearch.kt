@@ -28,13 +28,14 @@ class HybridSearch @Inject constructor(
     /**
      * Note sections to answer [query] from, best first. Notes found only by their words give
      * the section that has most of the words, or the start of the note ([textOf]) if it isn't
-     * split into sections yet.
+     * split into sections yet. With [only], just from those notes.
      */
-    suspend fun passages(query: String, limit: Int, textOf: (Long) -> String?): List<Passage> {
+    suspend fun passages(query: String, limit: Int, only: Set<Long>? = null, textOf: (Long) -> String?): List<Passage> {
         val byMeaning = if (retriever.isAvailable()) {
-            runCatching { retriever.passages(query, limit = limit) }.getOrDefault(emptyList())
+            runCatching { retriever.passages(query, limit = limit, only = only) }.getOrDefault(emptyList())
         } else emptyList()
-        val byWords = keywords.search(query, limit = KEYWORD_PASSAGES)
+        val byWords = if (only == null) keywords.search(query, limit = KEYWORD_PASSAGES)
+        else keywords.search(query, limit = Int.MAX_VALUE).filter { it.noteId in only }.take(KEYWORD_PASSAGES)
         val words = KeywordIndex.words(query)
         val fromWords = byWords.filter { m -> byMeaning.none { it.noteId == m.noteId } }.mapNotNull { m ->
             val sections = runCatching { chunks.forNote(m.noteId) }.getOrDefault(emptyList())

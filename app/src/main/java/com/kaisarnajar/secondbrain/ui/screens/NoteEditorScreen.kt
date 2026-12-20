@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FormatBold
@@ -133,7 +134,8 @@ fun NoteEditorScreen(
     initialIsEditing: Boolean = false,
     viewModel: NotesViewModel,
     onNavigateBack: () -> Unit,
-    onOpenNote: (Long) -> Unit = {}
+    onOpenNote: (Long) -> Unit = {},
+    onAskAbout: (NoteEntity) -> Unit = {}
 ) {
     val isNewNote = noteId == null || noteId <= 0L
     var isEditing by remember { mutableStateOf(isNewNote || initialIsEditing) }
@@ -273,7 +275,8 @@ fun NoteEditorScreen(
                     onShare = { shareNote(context, note!!) },
                     onDelete = { confirmDelete = true },
                     onEdit = { isEditing = true },
-                    onSummarize = if (aiAvailable && note!!.content.isNotBlank()) ({ summarizing = true }) else null
+                    onSummarize = if (aiAvailable && note!!.content.isNotBlank()) ({ summarizing = true }) else null,
+                    onAsk = if (aiAvailable && note!!.content.isNotBlank()) ({ onAskAbout(note!!) }) else null
                 )
             }
         }
@@ -504,7 +507,8 @@ private fun ReadingBar(
     onShare: () -> Unit,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
-    onSummarize: (() -> Unit)?
+    onSummarize: (() -> Unit)?,
+    onAsk: (() -> Unit)?
 ) {
     val dark = isDarkTheme()
     val barColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.inverseSurface
@@ -524,6 +528,11 @@ private fun ReadingBar(
                 if (onSummarize != null) {
                     IconButton(onClick = onSummarize) {
                         Icon(Icons.Outlined.AutoAwesome, contentDescription = "Summarize")
+                    }
+                }
+                if (onAsk != null) {
+                    IconButton(onClick = onAsk) {
+                        Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = "Ask about this note")
                     }
                 }
             }

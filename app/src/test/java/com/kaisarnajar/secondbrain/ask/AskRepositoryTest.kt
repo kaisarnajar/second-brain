@@ -102,6 +102,29 @@ class AskRepositoryTest {
     }
 
     @Test
+    fun scopeKeepsAnswersToItsNotes() = runBlocking {
+        // The car note matches by meaning, but only the cake note is in scope.
+        val events = repo.ask("brake pads and flour", scope = AskScope.Note(2, "Cake")).toList()
+        val sources = events.filterIsInstance<AskEvent.Sources>().single().sources
+        assertEquals(listOf(2L), sources.map { it.noteId })
+    }
+
+    @Test
+    fun oneNoteIsReadEvenWhenNoWordsMatch() = runBlocking {
+        embed.match = false
+        val events = repo.ask("sum this up", scope = AskScope.Note(2, "Cake")).toList()
+        val sources = events.filterIsInstance<AskEvent.Sources>().single().sources
+        assertEquals(listOf(2L), sources.map { it.noteId })
+        assertTrue(llm.lastPrompt!!.contains("Flour and eggs."))
+    }
+
+    @Test
+    fun emptyTagFindsNothing() = runBlocking {
+        val events = repo.ask("brake pads", scope = AskScope.Tag("nothing-here")).toList()
+        assertEquals(AskEvent.Done(PromptBuilder.NOT_FOUND), events.last())
+    }
+
+    @Test
     fun passesRecentHistory() = runBlocking {
         val history = (1..6).map { ChatTurn(it % 2 == 1, "turn $it") }
         repo.ask("and the brakes?", history).toList()

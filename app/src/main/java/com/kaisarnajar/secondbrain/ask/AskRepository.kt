@@ -40,13 +40,14 @@ class AskRepository @Inject constructor(
     /** The user chose to load the model even though memory looks short. */
     fun allowLowMemoryOnce() = llm.allowLowMemoryOnce()
 
-    fun ask(question: String, history: List<ChatTurn> = emptyList()): Flow<AskEvent> = flow {
+    /** Answers [question] from the notes in [scope]. */
+    fun ask(question: String, history: List<ChatTurn> = emptyList(), scope: AskScope = AskScope.All): Flow<AskEvent> = flow {
         if (!llm.isAvailable()) {
             emit(AskEvent.Failed(Reason.NO_CHAT_MODEL))
             return@flow
         }
         emit(AskEvent.Searching)
-        val excerpts = find(searchText(question, history))
+        val excerpts = find(searchText(question, history), scope)
         val prompt = prompts.build(question, excerpts)
         emit(AskEvent.Sources(prompt.sources))
 
@@ -80,15 +81,25 @@ class AskRepository @Inject constructor(
         return if (short && previous != null) "$previous $question" else question
     }
 
-    private suspend fun find(text: String): List<Excerpt> {
+    private suspend fun find(text: String, scope: AskScope): List<Excerpt> {
         val all = notes.allNotesOnce().associateBy { it.id }
+        val only = scope.notesIn(all.values)
+        if (only != null && only.isEmpty()) return emptyList()
         // By meaning and by words; with words alone if the search model isn't there.
-        return search.passages(text, limit = MAX_PASSAGES) { all[it]?.content }
+        val found = search.passages(text, limit = MAX_PASSAGES, only = only) { all[it]?.content }
             .mapNotNull { p -> all[p.noteId]?.let { Excerpt(it.id, it.title, p.text) } }
+        // About one note: "sum this up" matches no words, so read the note itself.
+        if (found.isEmpty() && scope is AskScope.Note) {
+            val note = all[scope.id] ?: return emptyList()
+            if (note.content.isNotBlank()) return listOf(Excerpt(note.id, note.title, note.content.take(ONE_NOTE_CHARS)))
+        }
+        return found
     }
 
     private companion object {
         const val MAX_PASSAGES = 6
+        /** About as much as six sections. */
+        const val ONE_NOTE_CHARS = 6_000
         const val MAX_HISTORY_TURNS = 4
         const val FOLLOW_UP_WORDS = 6
     }

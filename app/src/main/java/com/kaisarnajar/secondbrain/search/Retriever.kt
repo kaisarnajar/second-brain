@@ -27,11 +27,12 @@ class Retriever @Inject constructor(
 
     fun isAvailable(): Boolean = embedder.isAvailable()
 
-    /** The [limit] best sections for [query], best first, ignoring weak matches. */
-    suspend fun passages(query: String, limit: Int = 6, minScore: Float = MIN_SCORE): List<Passage> {
+    /** The [limit] best sections for [query], best first, ignoring weak matches; only from notes in [only], if given. */
+    suspend fun passages(query: String, limit: Int = 6, minScore: Float = MIN_SCORE, only: Set<Long>? = null): List<Passage> {
         val q = embedder.embedQuery(query)
         return withContext(Dispatchers.Default) {
-            rank(q, chunks.allForModel(embedder.modelId), limit, minScore)
+            val candidates = chunks.allForModel(embedder.modelId).let { all -> if (only == null) all else all.filter { it.noteId in only } }
+            rank(q, candidates, limit, minScore)
         }
     }
 

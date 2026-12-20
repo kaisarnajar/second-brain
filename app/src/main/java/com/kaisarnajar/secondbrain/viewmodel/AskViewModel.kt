@@ -6,6 +6,10 @@ import com.kaisarnajar.secondbrain.ai.ModelManager
 import com.kaisarnajar.secondbrain.ai.llm.ChatTurn
 import com.kaisarnajar.secondbrain.ask.AskEvent
 import com.kaisarnajar.secondbrain.ask.AskRepository
+import com.kaisarnajar.secondbrain.ask.AskScope
+import com.kaisarnajar.secondbrain.ask.AskScopeRequests
+import com.kaisarnajar.secondbrain.data.local.FolderDao
+import com.kaisarnajar.secondbrain.data.local.FolderWithCount
 import com.kaisarnajar.secondbrain.ask.ChatRepository
 import com.kaisarnajar.secondbrain.ask.Reason
 import com.kaisarnajar.secondbrain.ai.llm.LowMemoryException
@@ -65,8 +69,34 @@ class AskViewModel @Inject constructor(
     private val chats: ChatRepository,
     models: ModelManager,
     notes: NoteRepository,
-    settings: SettingsRepository
+    settings: SettingsRepository,
+    folderDao: FolderDao,
+    private val scopeRequests: AskScopeRequests
 ) : ViewModel() {
+
+    /** Which notes answers come from. */
+    private val _scope = MutableStateFlow<AskScope>(AskScope.All)
+    val scope: StateFlow<AskScope> = _scope.asStateFlow()
+
+    fun setScope(scope: AskScope) {
+        _scope.value = scope
+    }
+
+    /** Set when a note's page asks to open Ask about that note. */
+    val scopeRequested: StateFlow<AskScope?> = scopeRequests.pending
+
+    /** "Ask about this note" from a note's page: a new chat about that note. */
+    fun takeScopeRequest() {
+        val requested = scopeRequests.take() ?: return
+        if (requested != _scope.value || _state.value.messages.isNotEmpty()) newChat()
+        _scope.value = requested
+    }
+
+    /** Folders and tags to choose from. */
+    val folders: StateFlow<List<FolderWithCount>> = folderDao.observeWithCounts()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val tags: StateFlow<List<String>> = notes.observeAllTags()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** The language voice questions are heard in; empty follows the phone. */
     val voiceLanguage: StateFlow<String> = settings.voiceLanguage
@@ -129,7 +159,7 @@ class AskViewModel @Inject constructor(
             var sources = emptyList<SourceRef>()
             var written = ""
             try {
-                ask.ask(text, history).collect { event ->
+                ask.ask(text, history, _scope.value).collect { event ->
                     when (event) {
                         AskEvent.Searching -> setPhase(AnswerPhase.SEARCHING)
                         is AskEvent.Sources -> {
