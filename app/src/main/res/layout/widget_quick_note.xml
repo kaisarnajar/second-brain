@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick note widget: write, record or ask. No note text is shown. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:id="@+id/widget_write"
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_pill"
+        android:contentDescription="@string/shortcut_new_note_long"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_pencil" />
+
+        <TextView
+            android:id="@+id/widget_write_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:ellipsize="end"
+            android:fontFamily="serif"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:text="@string/widget_write"
+            android:textColor="@color/on_ink"
+            android:textSize="17sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/widget_voice"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/widget_round"
+        android:contentDescription="@string/shortcut_voice_note_long"
+        android:padding="12dp"
+        android:src="@drawable/ic_quick_mic"
+        android:tint="@color/ink" />
+
+    <ImageView
+        android:id="@+id/widget_ask"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/widget_round"
+        android:contentDescription="@string/shortcut_ask_long"
+        android:padding="12dp"
+        android:src="@drawable/ic_quick_ask"
+        android:tint="@color/ink" />
+</LinearLayout>

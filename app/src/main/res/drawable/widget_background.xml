@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's card: bright paper with a hairline edge, like the app's sheets. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_paper" />
+    <stroke android:width="1dp" android:color="@color/hairline" />
+    <corners android:radius="28dp" />
+</shape>
