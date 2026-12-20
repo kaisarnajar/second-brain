@@ -6,6 +6,10 @@ import com.kaisarnajar.secondbrain.data.settings.LockAfter
 import com.kaisarnajar.secondbrain.data.settings.SettingsRepository
 import com.kaisarnajar.secondbrain.data.settings.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import android.content.Context
+import com.kaisarnajar.secondbrain.data.local.DatabaseEncryption
+import com.kaisarnajar.secondbrain.di.DatabaseModule
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -14,8 +18,13 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    @ApplicationContext context: Context
 ) : ViewModel() {
+
+    /** Whether the notes database is encrypted (it stays plain only if moving it over failed). */
+    val encrypted: Boolean = DatabaseEncryption.stateOf(context.getDatabasePath(DatabaseModule.DATABASE_NAME)) ==
+        DatabaseEncryption.State.ENCRYPTED
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)

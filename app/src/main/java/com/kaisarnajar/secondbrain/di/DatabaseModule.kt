@@ -52,7 +52,7 @@ object DatabaseModule {
         return builder.build()
     }
 
-    private const val DATABASE_NAME = "second_brain_db"
+    const val DATABASE_NAME = "second_brain_db"
     private const val TAG = "DatabaseModule"
 
     @Provides

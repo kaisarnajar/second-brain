@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.EnhancedEncryption
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Palette
@@ -243,6 +244,16 @@ private fun PrivacySection(viewModel: SettingsViewModel) {
             title = "Everything stays on this phone",
             description = "Your notes, search index, chats and AI answers are made and kept here. No account, no cloud."
         )
+        if (viewModel.encrypted) {
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Outlined.EnhancedEncryption,
+                iconTint = MaterialTheme.colorScheme.secondary,
+                title = "Encrypted on this phone",
+                description = "Notes, chats, the search index, kept originals and voice notes are stored encrypted. " +
+                    "The key is held by Android's Keystore and never leaves the phone."
+            )
+        }
         SettingsDivider()
         SettingsRow(
             icon = Icons.Outlined.Language,
