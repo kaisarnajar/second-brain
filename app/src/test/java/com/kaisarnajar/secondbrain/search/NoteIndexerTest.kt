@@ -33,6 +33,15 @@ class FakeChunkDao : ChunkDao {
     override suspend fun deleteAll() { rows.clear() }
 }
 
+/** Keyword search without SQLite: notes sharing the most words with the query. */
+class FakeKeywordIndex(private val notes: () -> List<NoteEntity>) : KeywordIndex(fakeNoteDao(notes)) {
+    override suspend fun search(query: String, limit: Int): List<KeywordMatch> {
+        val words = KeywordIndex.words(query)
+        return notes().map { n -> KeywordMatch(n.id, words.count { (n.title + " " + n.content).lowercase().contains(it) }.toFloat()) }
+            .filter { it.score > 0 }.sortedByDescending { it.score }.take(limit)
+    }
+}
+
 /** Only allNotesOnce is used by the indexer. */
 fun fakeNoteDao(notes: () -> List<NoteEntity>): NoteDao =
     Proxy.newProxyInstance(NoteDao::class.java.classLoader, arrayOf(NoteDao::class.java)) { _, method, _ ->

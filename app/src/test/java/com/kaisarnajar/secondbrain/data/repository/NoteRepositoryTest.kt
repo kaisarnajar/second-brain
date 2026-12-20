@@ -113,6 +113,8 @@ private class FakeNoteDao : NoteDao {
         })
     }
 
+    override suspend fun keywordHits(match: String): List<com.kaisarnajar.secondbrain.data.local.FtsHit> = emptyList()
+
     override suspend fun findByTitle(title: String): NoteEntity? =
         notesMap.values.filter { it.title.equals(title, true) }.maxByOrNull { it.timestamp }
 

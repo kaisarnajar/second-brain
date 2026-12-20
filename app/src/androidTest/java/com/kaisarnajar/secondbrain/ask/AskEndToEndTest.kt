@@ -51,7 +51,7 @@ class AskEndToEndTest {
             "Meeting with Sara" to "Discussed the Q3 roadmap. Sara wants the export feature first. Follow up with design by Friday."
         ).forEachIndexed { i, (t, c) -> dao.insertNote(NoteEntity(title = t, content = c, timestamp = i + 1L)) }
         NoteIndexer(dao, db.chunkDao(), embedder, Chunker()).indexStale()
-        val repo = AskRepository(dao, Retriever(db.chunkDao(), embedder), llm)
+        val repo = AskRepository(dao, Retriever(db.chunkDao(), embedder), llm, com.kaisarnajar.secondbrain.search.KeywordIndex(dao))
 
         val start = System.currentTimeMillis()
         val answer = (repo.ask("How much did the car service cost?").toList().last() as AskEvent.Done).text

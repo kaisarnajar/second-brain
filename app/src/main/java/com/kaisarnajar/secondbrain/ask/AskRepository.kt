@@ -7,6 +7,7 @@ import com.kaisarnajar.secondbrain.ai.llm.NoChatModelException
 import com.kaisarnajar.secondbrain.data.local.NoteDao
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
 import com.kaisarnajar.secondbrain.search.Retriever
+import com.kaisarnajar.secondbrain.search.KeywordIndex
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import javax.inject.Inject
@@ -31,7 +32,8 @@ enum class Reason { NO_CHAT_MODEL, LOW_MEMORY, ERROR }
 class AskRepository @Inject constructor(
     private val notes: NoteDao,
     private val retriever: Retriever,
-    private val llm: LlmEngine
+    private val llm: LlmEngine,
+    private val keywords: KeywordIndex
 ) {
     private val prompts = PromptBuilder()
 
@@ -88,21 +90,10 @@ class AskRepository @Inject constructor(
                 return found.mapNotNull { p -> all[p.noteId]?.let { Excerpt(it.id, it.title, p.text) } }
             }
         }
-        return keywordMatches(text, all.values)
-    }
-
-    /** Without the search model: notes that share the most words with the question. */
-    private fun keywordMatches(text: String, notes: Collection<NoteEntity>): List<Excerpt> {
-        val words = text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 4 }.toSet()
-        if (words.isEmpty()) return emptyList()
-        return notes.map { note ->
-            val body = (note.title + " " + note.content).lowercase()
-            note to words.count { body.contains(it) }
+        // Without the search model: the notes the keyword index ranks highest.
+        return keywords.search(text, limit = 3).mapNotNull { match ->
+            all[match.noteId]?.let { Excerpt(it.id, it.title, it.content.take(2_000)) }
         }
-            .filter { it.second > 0 }
-            .sortedByDescending { it.second }
-            .take(3)
-            .map { (note, _) -> Excerpt(note.id, note.title, note.content.take(2_000)) }
     }
 
     private companion object {

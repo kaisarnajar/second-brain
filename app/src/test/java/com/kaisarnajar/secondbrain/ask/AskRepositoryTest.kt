@@ -54,7 +54,7 @@ class AskRepositoryTest {
     }
     private val llm = FakeLlm()
     private val embed = Embed()
-    private val repo = AskRepository(noteDao, Retriever(chunks, embed), llm)
+    private val repo = AskRepository(noteDao, Retriever(chunks, embed), llm, com.kaisarnajar.secondbrain.search.FakeKeywordIndex { notesList })
 
     @Test
     fun answersFromTheMatchingNote() = runBlocking {

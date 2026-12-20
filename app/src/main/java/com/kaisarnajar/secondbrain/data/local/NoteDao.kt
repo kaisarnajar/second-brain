@@ -57,6 +57,13 @@ interface NoteDao {
     @Query("SELECT title FROM notes WHERE title != '' AND title LIKE '%' || :typed || '%' ORDER BY timestamp DESC LIMIT 8")
     suspend fun titlesMatching(typed: String): List<String>
 
+    /**
+     * Notes whose words match [match], an FTS query such as `garden* OR water*`, with
+     * `matchinfo(..., 'pcnalx')` for ranking them (see KeywordIndex).
+     */
+    @Query("SELECT rowid AS noteId, matchinfo(notes_fts, 'pcnalx') AS info FROM notes_fts WHERE notes_fts MATCH :match")
+    suspend fun keywordHits(match: String): List<FtsHit>
+
     @Query("SELECT tags FROM notes WHERE tags != ''")
     fun observeTagColumns(): Flow<List<String>>
 

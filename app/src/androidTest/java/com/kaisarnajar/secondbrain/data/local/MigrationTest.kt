@@ -105,7 +105,20 @@ class MigrationTest {
             execSQL("INSERT INTO notes (id, title, content, timestamp) VALUES (1, 'Old', 'Body', 5)")
             close()
         }
-        val db = helper.runMigrationsAndValidate(dbName, 6, true, *ALL_MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(dbName, 7, true, *ALL_MIGRATIONS)
         db.query("SELECT title FROM notes").use { it.moveToFirst(); assertEquals("Old", it.getString(0)) }
+    }
+
+    @Test
+    fun migrate6To7_indexesExistingNotesAndKeepsUp() {
+        helper.createDatabase(dbName, 6).apply {
+            execSQL("INSERT INTO notes (id, title, content, timestamp, pinned, tags, source, createdAt) VALUES (5, 'Bike', 'New chain fitted', 1, 0, '', '', 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(dbName, 7, true, MIGRATION_6_7)
+        db.query("SELECT rowid FROM notes_fts WHERE notes_fts MATCH 'chain*'").use { it.moveToFirst(); assertEquals(5, it.getInt(0)) }
+        db.execSQL("UPDATE notes SET content = 'Tyres pumped' WHERE id = 5")
+        db.query("SELECT COUNT(*) FROM notes_fts WHERE notes_fts MATCH 'chain*'").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM notes_fts WHERE notes_fts MATCH 'tyres'").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
     }
 }

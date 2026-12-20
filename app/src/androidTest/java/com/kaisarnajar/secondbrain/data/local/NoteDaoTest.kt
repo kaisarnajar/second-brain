@@ -79,4 +79,17 @@ class NoteDaoTest {
         assertEquals(listOf("Seeds"), dao.observeLinksTo(plan, "Garden plan").first().map { it.title })
         assertEquals(listOf("Garden plan"), dao.titlesMatching("plan").filter { it.startsWith("Garden") })
     }
+
+    @Test
+    fun keywordIndexRanksTitleWordsFirstAndFollowsEdits() = runBlocking {
+        val inText = dao.insertNote(NoteEntity(title = "Weekend", content = "Took the bicycle out by the river"))
+        val inTitle = dao.insertNote(NoteEntity(title = "Bicycle repairs", content = "Chain and brakes"))
+        dao.insertNote(NoteEntity(title = "Cake", content = "Flour and eggs"))
+        val index = com.kaisarnajar.secondbrain.search.KeywordIndex(dao)
+        assertEquals(listOf(inTitle, inText), index.search("bicycle").map { it.noteId })
+        assertEquals(listOf(inTitle), index.search("brake").map { it.noteId })
+        dao.deleteNoteById(inTitle)
+        assertEquals(listOf(inText), index.search("bicycle").map { it.noteId })
+        assertEquals(emptyList<Long>(), index.search("\"what\" OR (").map { it.noteId })
+    }
 }
