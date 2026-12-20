@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 interface NoteRepository {
     fun getAllNotes(): Flow<List<NoteEntity>>
     fun searchNotes(query: String): Flow<List<NoteEntity>>
-    fun observeNotes(query: String, tag: String?): Flow<List<NoteEntity>>
+    fun observeNotes(query: String, tag: String?, folder: Long = com.kaisarnajar.secondbrain.data.local.NoteDao.FOLDER_ANY): Flow<List<NoteEntity>>
     /** Every tag in use, most used first. */
     fun observeAllTags(): Flow<List<String>>
     suspend fun getNoteById(id: Long): NoteEntity?

@@ -22,6 +22,7 @@ import java.util.zip.ZipOutputStream
  * created: 1734600000000
  * updated: 1734600000000
  * source: bill.pdf · PDF
+ * folder: Car
  * ---
  * The note itself…
  * ```
@@ -41,9 +42,14 @@ object NoteBackup {
     data class Original(val name: String, val file: File, val open: () -> InputStream = { file.inputStream() })
 
     /** A note read back from a backup, with its originals copied out to temporary files. */
-    data class Restored(val note: NoteEntity, val originals: List<Original>)
+    data class Restored(val note: NoteEntity, val originals: List<Original>, val folder: String? = null)
 
-    fun write(notes: List<NoteEntity>, out: OutputStream, originals: (NoteEntity) -> List<Original> = { emptyList() }) {
+    fun write(
+        notes: List<NoteEntity>,
+        out: OutputStream,
+        folderOf: (NoteEntity) -> String? = { null },
+        originals: (NoteEntity) -> List<Original> = { emptyList() }
+    ) {
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry(MARKER))
             zip.write("Second Brain backup, format 2. Notes are in the notes folder as Markdown; originals, if any, in the originals folder.\n".toByteArray())
@@ -54,7 +60,7 @@ object NoteBackup {
                 var n = 2
                 while (!used.add(name)) name = fileName(note).removeSuffix(".md") + "-${n++}.md"
                 zip.putNextEntry(ZipEntry(FOLDER + name))
-                zip.write(encode(note).toByteArray())
+                zip.write(encode(note, folderOf(note)).toByteArray())
                 zip.closeEntry()
                 val folder = ORIGINALS + name.removeSuffix(".md") + "/"
                 originals(note).forEach { original ->
@@ -74,7 +80,7 @@ object NoteBackup {
      * it's null). The caller moves them where they belong and deletes [tempDir].
      */
     fun readWithOriginals(input: InputStream, tempDir: File?): List<Restored> {
-        val notes = linkedMapOf<String, NoteEntity>()
+        val notes = linkedMapOf<String, Pair<NoteEntity, String?>>()
         val originals = mutableMapOf<String, MutableList<Original>>()
         ZipInputStream(input).use { zip ->
             while (true) {
@@ -84,7 +90,8 @@ object NoteBackup {
                 if (!entry.isDirectory && ".." !in name) {
                     if (name.startsWith(FOLDER) && name.endsWith(".md")) {
                         val bytes = zip.readNBytesCompat(MAX_FILE_BYTES)
-                        decode(String(bytes))?.let { notes[name.removePrefix(FOLDER).removeSuffix(".md")] = it }
+                        val text = String(bytes)
+                        decode(text)?.let { notes[name.removePrefix(FOLDER).removeSuffix(".md")] = it to folderIn(text) }
                     } else if (tempDir != null && name.startsWith(ORIGINALS)) {
                         val parts = name.removePrefix(ORIGINALS).split('/')
                         if (parts.size == 2 && parts[1].isNotEmpty()) {
@@ -98,14 +105,14 @@ object NoteBackup {
                 zip.closeEntry()
             }
         }
-        return notes.map { (base, note) -> Restored(note, originals[base].orEmpty()) }
+        return notes.map { (base, found) -> Restored(found.first, originals[base].orEmpty(), found.second) }
     }
 
     /** Keeps letters, digits, dots, dashes and underscores. */
     private fun safeName(name: String): String =
         name.replace(Regex("[^\\p{L}\\p{N}._-]+"), "_").trim('.', '_').take(120).ifEmpty { "file" }
 
-    fun encode(note: NoteEntity): String = buildString {
+    fun encode(note: NoteEntity, folder: String? = null): String = buildString {
         append("---\n")
         append("title: ").append(oneLine(note.title)).append('\n')
         if (note.tagList.isNotEmpty()) append("tags: ").append(note.tagList.joinToString(", ")).append('\n')
@@ -113,8 +120,22 @@ object NoteBackup {
         append("created: ").append(note.createdAt).append('\n')
         append("updated: ").append(note.timestamp).append('\n')
         if (note.source.isNotBlank()) append("source: ").append(oneLine(note.source)).append('\n')
+        if (!folder.isNullOrBlank()) append("folder: ").append(oneLine(folder)).append('\n')
         append("---\n")
         append(note.content)
+    }
+
+    /** The folder named in a note file's header, if any. */
+    fun folderIn(text: String): String? = header(text.replace("\r\n", "\n"))?.get("folder")?.takeIf { it.isNotBlank() }
+
+    private fun header(normalized: String): Map<String, String>? {
+        if (!normalized.startsWith("---\n")) return null
+        val end = normalized.indexOf("\n---\n", 3)
+        if (end < 0) return null
+        return normalized.substring(4, end).lines().mapNotNull { line ->
+            val i = line.indexOf(':')
+            if (i <= 0) null else line.substring(0, i).trim() to line.substring(i + 1).trim()
+        }.toMap()
     }
 
     fun decode(text: String): NoteEntity? {

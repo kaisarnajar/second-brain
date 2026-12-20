@@ -75,4 +75,16 @@ class NoteBackupTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun foldersTravelByName() {
+        val notes = listOf(
+            NoteEntity(id = 1, title = "Oil change", content = "Every 10,000 km", folderId = 5),
+            NoteEntity(id = 2, title = "Loose", content = "No folder")
+        )
+        val out = java.io.ByteArrayOutputStream()
+        NoteBackup.write(notes, out, folderOf = { if (it.folderId == 5L) "Car" else null })
+        val back = NoteBackup.readWithOriginals(java.io.ByteArrayInputStream(out.toByteArray()), tempDir = null)
+        assertEquals(mapOf("Oil change" to "Car", "Loose" to null), back.associate { it.note.title to it.folder })
+    }
 }

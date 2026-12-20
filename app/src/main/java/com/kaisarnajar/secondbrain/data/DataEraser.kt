@@ -17,7 +17,8 @@ class DataEraser @Inject constructor(
     private val models: ModelManager,
     private val llm: LlmEngine,
     private val embedder: Embedder,
-    private val attachments: AttachmentStore
+    private val attachments: AttachmentStore,
+    private val folders: com.kaisarnajar.secondbrain.data.local.FolderDao
 ) {
     fun modelBytes(): Long = models.bytesUsed()
 
@@ -26,6 +27,7 @@ class DataEraser @Inject constructor(
         chunks.deleteAll()
         attachments.deleteAll()
         notes.deleteAll()
+        folders.deleteAll()
         if (includingModels) {
             // Let go of loaded models before deleting their files.
             llm.release()

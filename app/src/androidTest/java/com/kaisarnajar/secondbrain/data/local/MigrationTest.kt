@@ -4,6 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,12 +87,25 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate5To6_addsFolders() {
+        helper.createDatabase(dbName, 5).apply {
+            execSQL("INSERT INTO notes (id, title, content, timestamp, pinned, tags, source, createdAt) VALUES (4, 'Loose', 'C', 1, 0, '', '', 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(dbName, 6, true, MIGRATION_5_6)
+        db.query("SELECT folderId FROM notes WHERE id = 4").use { it.moveToFirst(); assertTrue(it.isNull(0)) }
+        db.execSQL("INSERT INTO folders (name, createdAt) VALUES ('Work', 1)")
+        db.execSQL("UPDATE notes SET folderId = 1 WHERE id = 4")
+        db.query("SELECT f.name FROM notes n JOIN folders f ON f.id = n.folderId").use { it.moveToFirst(); assertEquals("Work", it.getString(0)) }
+    }
+
+    @Test
     fun migrateAll_from1() {
         helper.createDatabase(dbName, 1).apply {
             execSQL("INSERT INTO notes (id, title, content, timestamp) VALUES (1, 'Old', 'Body', 5)")
             close()
         }
-        val db = helper.runMigrationsAndValidate(dbName, 5, true, *ALL_MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(dbName, 6, true, *ALL_MIGRATIONS)
         db.query("SELECT title FROM notes").use { it.moveToFirst(); assertEquals("Old", it.getString(0)) }
     }
 }

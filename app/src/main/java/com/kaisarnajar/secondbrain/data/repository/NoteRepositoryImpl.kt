@@ -21,8 +21,8 @@ class NoteRepositoryImpl @Inject constructor(
         return noteDao.searchNotes(query)
     }
 
-    override fun observeNotes(query: String, tag: String?): Flow<List<NoteEntity>> {
-        return noteDao.observeNotes(query.trim(), tag.orEmpty())
+    override fun observeNotes(query: String, tag: String?, folder: Long): Flow<List<NoteEntity>> {
+        return noteDao.observeNotes(query.trim(), tag.orEmpty(), folder)
     }
 
     override fun observeAllTags(): Flow<List<String>> {

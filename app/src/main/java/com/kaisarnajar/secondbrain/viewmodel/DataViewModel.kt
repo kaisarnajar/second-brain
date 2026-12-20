@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import java.io.File
 import com.kaisarnajar.secondbrain.data.local.NoteDao
+import com.kaisarnajar.secondbrain.data.local.FolderDao
+import com.kaisarnajar.secondbrain.data.local.FolderEntity
 import com.kaisarnajar.secondbrain.data.DataEraser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -33,7 +35,8 @@ class DataViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val notes: NoteDao,
     private val eraser: DataEraser,
-    private val attachments: AttachmentStore
+    private val attachments: AttachmentStore,
+    private val folders: FolderDao
 ) : ViewModel() {
 
     /** Space the originals kept with notes take, to show when choosing what to back up. */
@@ -61,9 +64,10 @@ class DataViewModel @Inject constructor(
     fun backUp(uri: Uri, withOriginals: Boolean) = run {
         val all = notes.allNotesOnce()
         val byNote = if (withOriginals) attachments.all().groupBy { it.noteId } else emptyMap()
+        val folderNames = folders.all().associate { it.id to it.name }
         withContext(Dispatchers.IO) {
             context.contentResolver.openOutputStream(uri, "wt")!!.use { out ->
-                NoteBackup.write(all, out) { note ->
+                NoteBackup.write(all, out, folderOf = { folderNames[it.folderId] }) { note ->
                     byNote[note.id].orEmpty().map { NoteBackup.Original(it.fileName, attachments.fileOf(it)) { attachments.openStream(it) } }
                         .filter { it.file.exists() }
                 }
@@ -94,7 +98,10 @@ class DataViewModel @Inject constructor(
         val existing = notes.allNotesOnce().map { it.title to it.content }.toSet()
         val fresh = found.filter { (it.note.title to it.note.content) !in existing }
         fresh.forEach { restored ->
-            val id = notes.insertNote(restored.note)
+            val folderId = restored.folder?.let { name ->
+                (folders.byName(name) ?: FolderEntity(name = name).let { it.copy(id = folders.insert(it)) }).id
+            }
+            val id = notes.insertNote(restored.note.copy(folderId = folderId))
             restored.originals.forEach { attachments.addFile(id, it.file, it.name, ImportRepository.mimeFor(it.name)) }
         }
         val skipped = found.size - fresh.size

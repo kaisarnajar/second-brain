@@ -52,4 +52,21 @@ class NoteDaoTest {
     fun emptyFiltersReturnEverything() = runBlocking {
         assertEquals(3, dao.observeNotes(query = "", tag = "").first().size)
     }
+
+    @Test
+    fun foldersFilterNotesAndCountThem() = runBlocking {
+        val folders = db.folderDao()
+        val trips = folders.insert(FolderEntity(name = "Trips"))
+        val all = dao.observeNotes(query = "", tag = "").first()
+        folders.moveNote(all.first { it.title == "Gulmarg trip" }.id, trips)
+        assertEquals(listOf("Gulmarg trip"), dao.observeNotes("", "", trips).first().map { it.title })
+        assertEquals(2, dao.observeNotes("", "", NoteDao.FOLDER_NONE).first().size)
+        assertEquals(3, dao.observeNotes("", "", NoteDao.FOLDER_ANY).first().size)
+        assertEquals(listOf(FolderWithCount(trips, "Trips", 1)), folders.observeWithCounts().first())
+
+        // Deleting the folder keeps its notes, now in no folder.
+        folders.delete(trips)
+        assertEquals(3, dao.observeNotes("", "", NoteDao.FOLDER_NONE).first().size)
+        assertEquals(emptyList<FolderWithCount>(), folders.observeWithCounts().first())
+    }
 }

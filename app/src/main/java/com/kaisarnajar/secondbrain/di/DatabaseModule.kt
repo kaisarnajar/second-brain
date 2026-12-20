@@ -72,4 +72,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideAttachmentDao(database: AppDatabase): AttachmentDao = database.attachmentDao()
+
+    @Provides
+    @Singleton
+    fun provideFolderDao(database: AppDatabase): com.kaisarnajar.secondbrain.data.local.FolderDao = database.folderDao()
 }

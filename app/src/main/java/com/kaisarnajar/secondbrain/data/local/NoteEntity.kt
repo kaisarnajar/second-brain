@@ -2,9 +2,10 @@ package com.kaisarnajar.secondbrain.data.local
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "notes")
+@Entity(tableName = "notes", indices = [Index("folderId")])
 data class NoteEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -21,5 +22,7 @@ data class NoteEntity(
     @ColumnInfo(defaultValue = "")
     val source: String = "",
     @ColumnInfo(defaultValue = "0")
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** The folder the note is in; null for none. */
+    val folderId: Long? = null
 )

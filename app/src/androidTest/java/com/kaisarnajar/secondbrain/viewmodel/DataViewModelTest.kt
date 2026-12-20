@@ -67,9 +67,10 @@ class DataViewModelTest {
         db.noteDao(),
         DataEraser(
             db.noteDao(), db.chunkDao(), db.conversationDao(), ModelManager(modelsDir, AndroidDeviceInfo(context)), NoLlm, NoEmbedder,
-            store(db)
+            store(db), db.folderDao()
         ),
-        store(db)
+        store(db),
+        db.folderDao()
     )
 
     @After

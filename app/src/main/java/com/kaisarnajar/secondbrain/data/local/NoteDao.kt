@@ -21,16 +21,20 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE title LIKE '%' || :query || '%' OR content LIKE '%' || :query || '%' ORDER BY pinned DESC, timestamp DESC")
     fun searchNotes(query: String): Flow<List<NoteEntity>>
 
-    /** Notes matching an optional text [query] and an optional normalized [tag] (empty = any). */
+    /**
+     * Notes matching an optional text [query], an optional normalized [tag] (empty = any) and
+     * a [folder]: [FOLDER_ANY], [FOLDER_NONE] for notes in no folder, or a folder's id.
+     */
     @Query(
         """
         SELECT * FROM notes
         WHERE (:tag = '' OR tags LIKE '%,' || :tag || ',%')
+          AND (:folder = 0 OR (:folder = -1 AND folderId IS NULL) OR folderId = :folder)
           AND (:query = '' OR title LIKE '%' || :query || '%' OR content LIKE '%' || :query || '%')
         ORDER BY pinned DESC, timestamp DESC
         """
     )
-    fun observeNotes(query: String, tag: String): Flow<List<NoteEntity>>
+    fun observeNotes(query: String, tag: String, folder: Long = FOLDER_ANY): Flow<List<NoteEntity>>
 
     @Query("SELECT tags FROM notes WHERE tags != ''")
     fun observeTagColumns(): Flow<List<String>>
@@ -46,6 +50,11 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteNoteById(id: Long)
+
+    companion object {
+        const val FOLDER_ANY = 0L
+        const val FOLDER_NONE = -1L
+    }
 
     /** Deletes every note (and, through the database, its search sections). */
     @Query("DELETE FROM notes")

@@ -6,9 +6,9 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         NoteEntity::class, ChunkEntity::class, ConversationEntity::class, MessageEntity::class,
-        AttachmentEntity::class
+        AttachmentEntity::class, FolderEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -16,4 +16,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun chunkDao(): ChunkDao
     abstract fun conversationDao(): ConversationDao
     abstract fun attachmentDao(): AttachmentDao
+    abstract fun folderDao(): FolderDao
 }

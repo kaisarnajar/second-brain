@@ -105,9 +105,10 @@ private class FakeNoteDao : NoteDao {
         })
     }
 
-    override fun observeNotes(query: String, tag: String): Flow<List<NoteEntity>> {
+    override fun observeNotes(query: String, tag: String, folder: Long): Flow<List<NoteEntity>> {
         return flowOf(notesMap.values.filter {
-            (tag.isEmpty() || it.tags.contains(",$tag,")) &&
+            (folder == 0L || (folder == -1L && it.folderId == null) || it.folderId == folder) &&
+                (tag.isEmpty() || it.tags.contains(",$tag,")) &&
                 (query.isEmpty() || it.title.contains(query, true) || it.content.contains(query, true))
         })
     }
