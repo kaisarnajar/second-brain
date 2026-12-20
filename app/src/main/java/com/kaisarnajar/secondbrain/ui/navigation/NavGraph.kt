@@ -28,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -69,7 +70,9 @@ private val tabs = listOf(
 fun SecondBrainNavGraph(
     navController: NavHostController = rememberNavController(),
     notesViewModel: NotesViewModel = hiltViewModel(),
-    showWelcome: Boolean = false
+    showWelcome: Boolean = false,
+    quickAction: QuickAction? = null,
+    onQuickActionDone: () -> Unit = {}
 ) {
     // Decided once: finishing the welcome changes showWelcome, and a new start screen would reset navigation.
     val startDestination = remember { if (showWelcome) Screen.Welcome else Screen.NotesList }
@@ -82,6 +85,32 @@ fun SecondBrainNavGraph(
         DockHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     } else {
         0.dp
+    }
+
+    // From the widget or a long-press shortcut. Waits while the welcome screen is up.
+    LaunchedEffect(quickAction, currentDestination?.route) {
+        val action = quickAction ?: return@LaunchedEffect
+        val route = currentDestination?.route ?: return@LaunchedEffect
+        if (route == Screen.Welcome) return@LaunchedEffect
+        val goToTab: (String) -> Unit = { tab ->
+            navController.navigate(tab) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+        when (action) {
+            QuickAction.NEW_NOTE -> {
+                goToTab(Screen.NotesList)
+                navController.navigate("${Screen.NoteEditor}?isEdit=true")
+            }
+            QuickAction.VOICE_NOTE -> {
+                goToTab(Screen.NotesList)
+                notesViewModel.requestVoiceNote()
+            }
+            QuickAction.ASK -> goToTab(Screen.Ask)
+        }
+        onQuickActionDone()
     }
 
     Scaffold(

@@ -23,6 +23,7 @@ import com.kaisarnajar.secondbrain.security.LockState
 import com.kaisarnajar.secondbrain.ui.screens.LockScreen
 import com.kaisarnajar.secondbrain.data.settings.ThemeMode
 import com.kaisarnajar.secondbrain.ui.navigation.SecondBrainNavGraph
+import com.kaisarnajar.secondbrain.ui.navigation.QuickAction
 import com.kaisarnajar.secondbrain.ui.theme.SecondBrainTheme
 import com.kaisarnajar.secondbrain.viewmodel.NotesViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -37,11 +38,17 @@ class MainActivity : FragmentActivity() {
     private val lock get() = appLock.lock
     private var lockMessage by mutableStateOf<String?>(null)
 
+    /** Where the widget or a shortcut asked to go; handled once the notes are showing. */
+    private var quickAction by mutableStateOf<QuickAction?>(null)
+
     private val notesViewModel: NotesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handleShare(intent)
+        if (savedInstanceState == null) {
+            quickAction = QuickAction.from(intent)
+            handleShare(intent)
+        }
         enableEdgeToEdge()
         setContent {
             val themeMode by settings.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
@@ -75,7 +82,12 @@ class MainActivity : FragmentActivity() {
                     LockState.LOADING -> Unit // A moment of the plain background.
                     LockState.LOCKED -> LockScreen(lockMessage, ::unlock)
                     LockState.UNLOCKED -> welcomeDone?.let { done ->
-                        SecondBrainNavGraph(notesViewModel = notesViewModel, showWelcome = !done)
+                        SecondBrainNavGraph(
+                            notesViewModel = notesViewModel,
+                            showWelcome = !done,
+                            quickAction = quickAction,
+                            onQuickActionDone = { quickAction = null }
+                        )
                     }
                 }
             }
@@ -106,6 +118,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        QuickAction.from(intent)?.let { quickAction = it }
         handleShare(intent)
     }
 

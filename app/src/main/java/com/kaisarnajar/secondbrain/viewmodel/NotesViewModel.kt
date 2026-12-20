@@ -125,6 +125,18 @@ class NotesViewModel @Inject constructor(
         viewModelScope.launch { folderDao.moveNote(noteId, folderId) }
     }
 
+    /** Set by the widget or a shortcut: open the voice note recorder on the home screen. */
+    private val _voiceNoteRequested = MutableStateFlow(false)
+    val voiceNoteRequested: StateFlow<Boolean> = _voiceNoteRequested.asStateFlow()
+
+    fun requestVoiceNote() {
+        _voiceNoteRequested.value = true
+    }
+
+    fun voiceNoteRequestHandled() {
+        _voiceNoteRequested.value = false
+    }
+
     /** The language voice notes are heard in; empty follows the phone. */
     val voiceLanguage: StateFlow<String> = settings.voiceLanguage
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")

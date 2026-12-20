@@ -2,4 +2,9 @@
 <resources>
     <color name="paper">#16150F</color>
     <color name="forest">#24463A</color>
+    <color name="ink">#EEE8DC</color>
+    <color name="on_ink">#16150F</color>
+    <color name="widget_paper">#201E18</color>
+    <color name="hairline">#26EEE8DC</color>
+    <color name="widget_chip">#2C2A23</color>
 </resources>

@@ -180,6 +180,15 @@ fun NotesScreen(
         )
     }
 
+    // Asked for from the widget or a long-press shortcut.
+    val voiceNoteRequested by viewModel.voiceNoteRequested.collectAsState()
+    LaunchedEffect(voiceNoteRequested) {
+        if (!voiceNoteRequested) return@LaunchedEffect
+        viewModel.voiceNoteRequestHandled()
+        if (openVoiceNote != null) openVoiceNote()
+        else snackbarHostState.showSnackbar("Voice notes need Android 13 or newer with on-device speech recognition.")
+    }
+
     val deleteWithUndo: (NoteEntity) -> Unit = { note ->
         viewModel.deleteNote(note.id)
         scope.launch {

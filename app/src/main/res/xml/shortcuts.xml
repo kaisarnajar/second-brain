@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: write a note, record a voice note, or ask your notes. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_note"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_note"
+        android:shortcutShortLabel="@string/shortcut_new_note"
+        android:shortcutLongLabel="@string/shortcut_new_note_long">
+        <intent
+            android:action="com.kaisarnajar.secondbrain.action.NEW_NOTE"
+            android:targetPackage="com.kaisarnajar.secondbrain"
+            android:targetClass="com.kaisarnajar.secondbrain.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="voice_note"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_mic"
+        android:shortcutShortLabel="@string/shortcut_voice_note"
+        android:shortcutLongLabel="@string/shortcut_voice_note_long">
+        <intent
+            android:action="com.kaisarnajar.secondbrain.action.VOICE_NOTE"
+            android:targetPackage="com.kaisarnajar.secondbrain"
+            android:targetClass="com.kaisarnajar.secondbrain.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="ask"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_ask"
+        android:shortcutShortLabel="@string/shortcut_ask"
+        android:shortcutLongLabel="@string/shortcut_ask_long">
+        <intent
+            android:action="com.kaisarnajar.secondbrain.action.ASK"
+            android:targetPackage="com.kaisarnajar.secondbrain"
+            android:targetClass="com.kaisarnajar.secondbrain.MainActivity" />
+    </shortcut>
+</shortcuts>

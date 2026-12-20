@@ -54,6 +54,9 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <!-- "Share to Second Brain" from other apps -->
             <intent-filter android:label="@string/share_label">
                 <action android:name="android.intent.action.SEND" />
@@ -78,6 +81,18 @@
                 <data android:mimeType="application/epub+zip" />
             </intent-filter>
         </activity>
+        <!-- Home-screen widget: buttons only, no note text. -->
+        <receiver
+            android:name=".widget.QuickNoteWidget"
+            android:exported="false"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_note_widget_info" />
+        </receiver>
         <!-- WorkManager's foreground service, used while a model downloads. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
