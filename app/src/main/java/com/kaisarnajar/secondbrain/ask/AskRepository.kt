@@ -6,8 +6,7 @@ import com.kaisarnajar.secondbrain.ai.llm.LowMemoryException
 import com.kaisarnajar.secondbrain.ai.llm.NoChatModelException
 import com.kaisarnajar.secondbrain.data.local.NoteDao
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
-import com.kaisarnajar.secondbrain.search.Retriever
-import com.kaisarnajar.secondbrain.search.KeywordIndex
+import com.kaisarnajar.secondbrain.search.HybridSearch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import javax.inject.Inject
@@ -31,9 +30,8 @@ enum class Reason { NO_CHAT_MODEL, LOW_MEMORY, ERROR }
 /** Answers questions from the user's notes, on the phone. */
 class AskRepository @Inject constructor(
     private val notes: NoteDao,
-    private val retriever: Retriever,
-    private val llm: LlmEngine,
-    private val keywords: KeywordIndex
+    private val search: HybridSearch,
+    private val llm: LlmEngine
 ) {
     private val prompts = PromptBuilder()
 
@@ -84,16 +82,9 @@ class AskRepository @Inject constructor(
 
     private suspend fun find(text: String): List<Excerpt> {
         val all = notes.allNotesOnce().associateBy { it.id }
-        if (retriever.isAvailable()) {
-            val found = runCatching { retriever.passages(text, limit = MAX_PASSAGES) }.getOrNull()
-            if (found != null) {
-                return found.mapNotNull { p -> all[p.noteId]?.let { Excerpt(it.id, it.title, p.text) } }
-            }
-        }
-        // Without the search model: the notes the keyword index ranks highest.
-        return keywords.search(text, limit = 3).mapNotNull { match ->
-            all[match.noteId]?.let { Excerpt(it.id, it.title, it.content.take(2_000)) }
-        }
+        // By meaning and by words; with words alone if the search model isn't there.
+        return search.passages(text, limit = MAX_PASSAGES) { all[it]?.content }
+            .mapNotNull { p -> all[p.noteId]?.let { Excerpt(it.id, it.title, p.text) } }
     }
 
     private companion object {

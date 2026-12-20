@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import com.kaisarnajar.secondbrain.search.IndexStatus
 import com.kaisarnajar.secondbrain.search.SearchIndex
 import com.kaisarnajar.secondbrain.search.Retriever
+import com.kaisarnajar.secondbrain.search.HybridSearch
 import com.kaisarnajar.secondbrain.ai.ModelManager
 import com.kaisarnajar.secondbrain.ai.llm.NoteAi
 import com.kaisarnajar.secondbrain.ai.llm.TitleAndTags
@@ -51,6 +52,7 @@ class NotesViewModel @Inject constructor(
     private val importRepository: ImportRepository,
     searchIndex: SearchIndex,
     private val retriever: Retriever,
+    private val hybridSearch: HybridSearch,
     private val noteAi: NoteAi,
     models: ModelManager,
     private val attachmentStore: AttachmentStore,
@@ -246,8 +248,8 @@ class NotesViewModel @Inject constructor(
     }
 
     /**
-     * Results by meaning, best first, followed by notes that contain the exact words but
-     * weren't close enough in meaning. Null when smart search isn't in use.
+     * Results by meaning and by words together (see HybridSearch), best first, followed by any
+     * other notes that contain the typed text. Null when smart search isn't in use.
      */
     val smartSearch: StateFlow<SmartSearch?> =
         combine(_searchQuery, _searchMode, smartAvailable, _selectedTag, _selectedFolder) { q, mode, available, tag, folder ->
@@ -265,8 +267,9 @@ class NotesViewModel @Inject constructor(
     private fun smartResults(query: SmartQuery): Flow<SmartSearch> = flow {
         emit(SmartSearch(query.text, loading = true, notes = lastSmartNotes, scores = lastScores))
         delay(SMART_SEARCH_DEBOUNCE_MS) // wait for typing to pause
-        val ranked = runCatching { retriever.notes(query.text) }.getOrDefault(emptyList())
-        val scores = ranked.associate { it.noteId to it.score }
+        val ranked = runCatching { hybridSearch.notes(query.text) }.getOrDefault(emptyList())
+        // The closeness shown on a result is its meaning score; word-only matches show none.
+        val scores = ranked.mapNotNull { m -> m.meaning?.let { m.noteId to it } }.toMap()
         emitAll(
             combine(
                 repository.observeNotes("", query.tag, query.folder),

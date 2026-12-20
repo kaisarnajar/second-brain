@@ -11,6 +11,8 @@ import com.kaisarnajar.secondbrain.search.DocText
 import com.kaisarnajar.secondbrain.search.Embedder
 import com.kaisarnajar.secondbrain.search.FakeChunkDao
 import com.kaisarnajar.secondbrain.search.Retriever
+import com.kaisarnajar.secondbrain.search.HybridSearch
+import com.kaisarnajar.secondbrain.search.FakeKeywordIndex
 import com.kaisarnajar.secondbrain.search.fakeNoteDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -54,7 +56,7 @@ class AskRepositoryTest {
     }
     private val llm = FakeLlm()
     private val embed = Embed()
-    private val repo = AskRepository(noteDao, Retriever(chunks, embed), llm, com.kaisarnajar.secondbrain.search.FakeKeywordIndex { notesList })
+    private val repo = AskRepository(noteDao, HybridSearch(Retriever(chunks, embed), FakeKeywordIndex { notesList }, chunks), llm)
 
     @Test
     fun answersFromTheMatchingNote() = runBlocking {
@@ -88,6 +90,15 @@ class AskRepositoryTest {
         val events = repo.ask("what did the brake pads cost").toList()
         val sources = events.filterIsInstance<AskEvent.Sources>().single().sources
         assertEquals(listOf(1L), sources.map { it.noteId })
+    }
+
+    @Test
+    fun wordMatchesJoinMeaningMatches() = runBlocking {
+        // Meaning finds only the car note; "flour" is found by its word.
+        val events = repo.ask("brake pads and flour").toList()
+        val sources = events.filterIsInstance<AskEvent.Sources>().single().sources
+        assertEquals(setOf(1L, 2L), sources.map { it.noteId }.toSet())
+        assertEquals(1L, sources.first().noteId)
     }
 
     @Test
