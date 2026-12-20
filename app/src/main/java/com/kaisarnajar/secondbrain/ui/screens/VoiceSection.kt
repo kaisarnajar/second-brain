@@ -62,8 +62,8 @@ fun VoiceSection(viewModel: SettingsViewModel) {
             icon = Icons.AutoMirrored.Outlined.Send,
             title = "Send when I stop speaking",
             description = "Off: check the words, then tap send",
-            onClick = { viewModel.setVoiceAutoSend(!autoSend) },
-            trailing = { Switch(checked = autoSend, onCheckedChange = viewModel::setVoiceAutoSend) }
+            checked = autoSend,
+            onCheckedChange = viewModel::setVoiceAutoSend
         )
     }
 

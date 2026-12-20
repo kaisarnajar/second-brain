@@ -117,8 +117,8 @@ fun SettingsScreen(
                             icon = Icons.Outlined.Wallpaper,
                             title = "Wallpaper colors",
                             description = "Take the accent color from your wallpaper",
-                            onClick = { viewModel.setWallpaperColors(!wallpaperColors) },
-                            trailing = { Switch(checked = wallpaperColors, onCheckedChange = viewModel::setWallpaperColors) }
+                            checked = wallpaperColors,
+                            onCheckedChange = viewModel::setWallpaperColors
                         )
                     }
                 }
@@ -210,8 +210,8 @@ private fun PrivacySection(viewModel: SettingsViewModel) {
             icon = Icons.Outlined.Fingerprint,
             title = "App lock",
             description = lockProblem ?: "Ask for your fingerprint, face or screen lock to open Second Brain",
-            onClick = { setLock(!appLock) },
-            trailing = { Switch(checked = appLock, onCheckedChange = setLock) }
+            checked = appLock,
+            onCheckedChange = setLock
         )
         if (appLock) {
             val lockAfter by viewModel.lockAfter.collectAsState()

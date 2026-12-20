@@ -1,5 +1,7 @@
 package com.kaisarnajar.secondbrain.ui.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -38,7 +40,8 @@ fun NoteActionsSheet(
     onMove: (() -> Unit)? = null
 ) {
     AppSheet(onDismiss) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = Spacing.lg)) {
+        // Scrolls when very large text makes it taller than the screen.
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = Spacing.lg)) {
             Text(
                 note.title.ifBlank { "Untitled" },
                 style = MaterialTheme.typography.titleLarge,

@@ -1,5 +1,6 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import androidx.compose.ui.platform.LocalDensity
 import com.kaisarnajar.secondbrain.ui.components.AppSheet
 import com.kaisarnajar.secondbrain.ui.components.AppDialog
 import androidx.compose.foundation.layout.Arrangement
@@ -551,14 +552,24 @@ private fun ReadingBar(
                 .pressScale(interaction)
                 .semantics { contentDescription = "Edit note" }
         ) {
-            Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+            // With very large text the word no longer fits beside the actions: show the pencil alone.
+            val roomForLabel = LocalDensity.current.fontScale <= LABEL_MAX_FONT_SCALE
+            Row(
+                Modifier.padding(horizontal = if (roomForLabel) 22.dp else 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(Spacing.sm))
-                Text("Edit", style = MaterialTheme.typography.labelLarge)
+                if (roomForLabel) {
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text("Edit", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
             }
         }
     }
 }
+
+/** Above this text size the Edit button shows only its pencil. */
+private const val LABEL_MAX_FONT_SCALE = 1.3f
 
 @Composable
 private fun EditorBody(

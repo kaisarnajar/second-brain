@@ -1,5 +1,6 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import androidx.compose.foundation.selection.toggleable
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -297,7 +298,11 @@ private fun StatusLine(icon: ImageVector, tint: androidx.compose.ui.graphics.Col
 
 @Composable
 private fun MobileDataRow(checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // The whole row is the switch, so TalkBack reads "Use mobile data" with its state.
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
+    ) {
         Column(Modifier.weight(1f)) {
             Text("Use mobile data", style = MaterialTheme.typography.titleSmall)
             Text(
@@ -307,6 +312,6 @@ private fun MobileDataRow(checked: Boolean, onChange: (Boolean) -> Unit) {
             )
         }
         Spacer(Modifier.width(Spacing.md))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

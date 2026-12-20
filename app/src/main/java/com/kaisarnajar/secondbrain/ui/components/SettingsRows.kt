@@ -1,5 +1,8 @@
 package com.kaisarnajar.secondbrain.ui.components
 
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -40,12 +43,21 @@ fun SettingsRow(
     iconTint: Color = MaterialTheme.colorScheme.primary,
     onClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
+    /** On or off, for a row with a switch. The whole row is the switch, so TalkBack reads its title with it. */
+    checked: Boolean? = null,
+    onCheckedChange: ((Boolean) -> Unit)? = null,
     below: @Composable (ColumnScope.() -> Unit)? = null
 ) {
+    val rowAction = when {
+        checked != null && onCheckedChange != null ->
+            Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+        onClick != null -> Modifier.clickable(onClick = onClick)
+        else -> Modifier
+    }
     Column(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(rowAction)
             .padding(horizontal = Spacing.xs, vertical = 14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -61,7 +73,11 @@ fun SettingsRow(
                     )
                 }
             }
-            if (trailing != null) {
+            if (checked != null) {
+                Spacer(Modifier.width(Spacing.sm))
+                // Not a control of its own: the row above handles taps and TalkBack.
+                Switch(checked = checked, onCheckedChange = null)
+            } else if (trailing != null) {
                 Spacer(Modifier.width(Spacing.sm))
                 trailing()
             }

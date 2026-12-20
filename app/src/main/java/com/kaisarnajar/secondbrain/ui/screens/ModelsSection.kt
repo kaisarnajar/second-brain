@@ -1,5 +1,7 @@
 package com.kaisarnajar.secondbrain.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.kaisarnajar.secondbrain.ui.components.AppSheet
 import com.kaisarnajar.secondbrain.ui.components.AppDialog
 import android.content.Intent
@@ -229,7 +231,8 @@ private fun ModelSheet(
     val context = LocalContext.current
     val model = row.model
     AppSheet(onDismiss) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = Spacing.lg)) {
+        // Scrolls when very large text makes it taller than the screen.
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = Spacing.lg)) {
             Column(Modifier.padding(horizontal = Spacing.screen)) {
                 Text(model.name, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(Spacing.xs))
