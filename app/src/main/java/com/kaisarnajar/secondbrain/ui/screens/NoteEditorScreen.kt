@@ -237,8 +237,10 @@ fun NoteEditorScreen(
         } else note?.let { current ->
             Box(Modifier.fillMaxSize()) {
                 val attachments by remember(current.id) { viewModel.attachments(current.id) }.collectAsState(emptyList())
+                val folderNames by viewModel.folderNames.collectAsState()
                 ReadingBody(
                     current, related, onOpenNote, Modifier.padding(innerPadding),
+                    folder = current.folderId?.let { folderNames[it] },
                     originals = { attachments.forEach { OriginalCard(it) { viewModel.plainCopy(it) } } }
                 )
                 ReadingBar(
@@ -305,6 +307,7 @@ private fun ReadingBody(
     related: List<Pair<NoteEntity, Float>>,
     onOpenNote: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    folder: String? = null,
     originals: @Composable () -> Unit = {}
 ) {
     SelectionContainer(modifier.fillMaxSize()) {
@@ -315,7 +318,7 @@ private fun ReadingBody(
                 .padding(top = Spacing.sm, bottom = 128.dp)
         ) {
             val edited = remember(note.timestamp) { DateLabels.relative(note.timestamp) }
-            AiLabel(listOf("Edited $edited", note.source).filter { it.isNotBlank() }.joinToString("  ·  "))
+            AiLabel(listOf("Edited $edited", folder?.let { "In $it" }.orEmpty(), note.source).filter { it.isNotBlank() }.joinToString("  ·  "))
             Spacer(Modifier.height(Spacing.md))
             Text(
                 note.title.ifBlank { "Untitled" },

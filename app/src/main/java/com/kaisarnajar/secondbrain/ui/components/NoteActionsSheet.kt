@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PushPin
@@ -33,7 +34,8 @@ fun NoteActionsSheet(
     onTogglePin: () -> Unit,
     onEdit: () -> Unit,
     onShare: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onMove: (() -> Unit)? = null
 ) {
     AppSheet(onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(bottom = Spacing.lg)) {
@@ -47,6 +49,7 @@ fun NoteActionsSheet(
             RowDivider(Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.sm))
             SheetAction(Icons.Outlined.PushPin, if (note.pinned) "Unpin" else "Pin to top") { onDismiss(); onTogglePin() }
             SheetAction(Icons.Outlined.Edit, "Edit") { onDismiss(); onEdit() }
+            onMove?.let { move -> SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, "Move to folder") { onDismiss(); move() } }
             SheetAction(Icons.Outlined.Share, "Share") { onDismiss(); onShare() }
             SheetAction(Icons.Outlined.Delete, "Delete", MaterialTheme.colorScheme.error) { onDismiss(); onDelete() }
         }

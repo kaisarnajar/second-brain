@@ -53,8 +53,16 @@ fun InkButton(
 
 /** A small mono label for facts about the AI: "GEMMA · ON DEVICE · 4.2 S", scores. */
 @Composable
-fun AiLabel(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Text(text.uppercase(), style = AppType.mono, color = color, modifier = modifier)
+fun AiLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines: Int = Int.MAX_VALUE
+) {
+    Text(
+        text.uppercase(), style = AppType.mono, color = color, modifier = modifier,
+        maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+    )
 }
 
 /** The thin line between rows of a list. */

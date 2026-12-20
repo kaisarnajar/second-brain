@@ -4,6 +4,11 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
+import com.kaisarnajar.secondbrain.data.local.FolderDao
+import com.kaisarnajar.secondbrain.data.local.FolderEntity
+import com.kaisarnajar.secondbrain.data.local.FolderNames
+import com.kaisarnajar.secondbrain.data.local.FolderWithCount
+import com.kaisarnajar.secondbrain.data.local.NoteDao
 import com.kaisarnajar.secondbrain.data.local.NoteTags
 import com.kaisarnajar.secondbrain.data.AttachmentStore
 import com.kaisarnajar.secondbrain.data.local.AttachmentEntity
@@ -48,8 +53,61 @@ class NotesViewModel @Inject constructor(
     private val noteAi: NoteAi,
     models: ModelManager,
     private val attachmentStore: AttachmentStore,
-    settings: com.kaisarnajar.secondbrain.data.settings.SettingsRepository
+    settings: com.kaisarnajar.secondbrain.data.settings.SettingsRepository,
+    private val folderDao: FolderDao
 ) : ViewModel() {
+
+    /** Folders A to Z with their note counts. */
+    val folders: StateFlow<List<FolderWithCount>> = folderDao.observeWithCounts()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** How many notes are in no folder. */
+    val looseCount: StateFlow<Int> = folderDao.observeLooseCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    /** Folder names by id, to show which folder a note is in. */
+    val folderNames: StateFlow<Map<Long, String>> = folders
+        .map { list -> list.associate { it.id to it.name } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** The folder the home screen shows: [NoteDao.FOLDER_ANY], [NoteDao.FOLDER_NONE] or an id. */
+    private val _selectedFolder = MutableStateFlow(NoteDao.FOLDER_ANY)
+    val selectedFolder: StateFlow<Long> = _selectedFolder.asStateFlow()
+
+    fun onFolderSelected(folder: Long) {
+        _selectedFolder.value = folder
+    }
+
+    /** Makes a folder. Returns its id, or null with the reason shown to the user. */
+    suspend fun createFolder(name: String): Result<Long> {
+        val clean = FolderNames.clean(name)
+        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Give the folder a name."))
+        if (folderDao.byName(clean) != null) return Result.failure(IllegalArgumentException("There's already a folder called “$clean”."))
+        return Result.success(folderDao.insert(FolderEntity(name = clean)))
+    }
+
+    /** Renames a folder. Returns the reason when it can't. */
+    suspend fun renameFolder(id: Long, name: String): Result<Unit> {
+        val clean = FolderNames.clean(name)
+        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Give the folder a name."))
+        val same = folderDao.byName(clean)
+        if (same != null && same.id != id) return Result.failure(IllegalArgumentException("There's already a folder called “$clean”."))
+        folderDao.rename(id, clean)
+        return Result.success(Unit)
+    }
+
+    /** Deletes a folder; its notes stay, in no folder. */
+    fun deleteFolder(id: Long) {
+        viewModelScope.launch {
+            folderDao.delete(id)
+            if (_selectedFolder.value == id) _selectedFolder.value = NoteDao.FOLDER_ANY
+        }
+    }
+
+    /** Puts a note in a folder, or in none with null. */
+    fun moveNote(noteId: Long, folderId: Long?) {
+        viewModelScope.launch { folderDao.moveNote(noteId, folderId) }
+    }
 
     /** The language voice notes are heard in; empty follows the phone. */
     val voiceLanguage: StateFlow<String> = settings.voiceLanguage
@@ -134,8 +192,10 @@ class NotesViewModel @Inject constructor(
     private val _selectedTag = MutableStateFlow<String?>(null)
     val selectedTag: StateFlow<String?> = _selectedTag.asStateFlow()
 
-    val notes: StateFlow<List<NoteEntity>> = combine(_searchQuery, _selectedTag) { query, tag -> query to tag }
-        .flatMapLatest { (query, tag) -> repository.observeNotes(query, tag) }
+    val notes: StateFlow<List<NoteEntity>> = combine(_searchQuery, _selectedTag, _selectedFolder) { query, tag, folder ->
+        Triple(query, tag, folder)
+    }
+        .flatMapLatest { (query, tag, folder) -> repository.observeNotes(query, tag, folder) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -162,8 +222,8 @@ class NotesViewModel @Inject constructor(
      * weren't close enough in meaning. Null when smart search isn't in use.
      */
     val smartSearch: StateFlow<SmartSearch?> =
-        combine(_searchQuery, _searchMode, smartAvailable, _selectedTag) { q, mode, available, tag ->
-            SmartQuery(q.trim(), tag, mode == SearchMode.SMART && available && q.isNotBlank())
+        combine(_searchQuery, _searchMode, smartAvailable, _selectedTag, _selectedFolder) { q, mode, available, tag, folder ->
+            SmartQuery(q.trim(), tag, mode == SearchMode.SMART && available && q.isNotBlank(), folder)
         }
             .distinctUntilChanged()
             .flatMapLatest { query ->
@@ -181,8 +241,8 @@ class NotesViewModel @Inject constructor(
         val scores = ranked.associate { it.noteId to it.score }
         emitAll(
             combine(
-                repository.observeNotes("", query.tag),
-                repository.observeNotes(query.text, query.tag)
+                repository.observeNotes("", query.tag, query.folder),
+                repository.observeNotes(query.text, query.tag, query.folder)
             ) { all, exact ->
                 val byId = all.associateBy { it.id }
                 val byMeaning = ranked.mapNotNull { byId[it.noteId] }
@@ -299,7 +359,9 @@ class NotesViewModel @Inject constructor(
                         title = title.ifBlank { "Untitled Note" },
                         content = content,
                         tags = NoteTags.encode(tags),
-                        timestamp = System.currentTimeMillis()
+                        timestamp = System.currentTimeMillis(),
+                        // A note written while a folder is open goes in that folder.
+                        folderId = _selectedFolder.value.takeIf { it > 0 }
                     )
                 )
             } else {
@@ -396,6 +458,6 @@ data class SmartSearch(
     val scores: Map<Long, Float> = emptyMap()
 )
 
-private data class SmartQuery(val text: String, val tag: String?, val active: Boolean)
+private data class SmartQuery(val text: String, val tag: String?, val active: Boolean, val folder: Long)
 
 private const val SMART_SEARCH_DEBOUNCE_MS = 300L

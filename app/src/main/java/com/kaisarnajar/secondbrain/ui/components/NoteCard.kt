@@ -38,7 +38,8 @@ import com.kaisarnajar.secondbrain.util.Markdown
 
 /**
  * A note in the list, like a line in a notebook: date, serif title, two lines of preview, tags.
- * [score] shows how close the note is to a search by meaning, from 0 to 1.
+ * [score] shows how close the note is to a search by meaning, from 0 to 1; [folder] names the
+ * folder it's in, when the list mixes folders.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -47,7 +48,8 @@ fun NoteRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
-    score: Float? = null
+    score: Float? = null,
+    folder: String? = null
 ) {
     val preview = remember(note.content) { Markdown.toPlainText(note.content) }
     val tags = note.tagList
@@ -67,7 +69,8 @@ fun NoteRow(
     ) {
         Column(Modifier.padding(horizontal = Spacing.xs, vertical = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AiLabel(remember(note.timestamp) { DateLabels.relative(note.timestamp) })
+                val date = remember(note.timestamp) { DateLabels.relative(note.timestamp) }
+                AiLabel(if (folder != null) "$date · $folder" else date, maxLines = 1)
                 if (note.pinned) {
                     Spacer(Modifier.width(6.dp))
                     Icon(

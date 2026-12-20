@@ -74,6 +74,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kaisarnajar.secondbrain.data.local.NoteEntity
+import com.kaisarnajar.secondbrain.data.local.NoteDao
+import com.kaisarnajar.secondbrain.data.local.FolderWithCount
+import com.kaisarnajar.secondbrain.ui.components.FoldersSheet
+import com.kaisarnajar.secondbrain.ui.components.MoveToFolderSheet
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
 import com.kaisarnajar.secondbrain.search.IndexStatus
 import com.kaisarnajar.secondbrain.viewmodel.SearchMode
 import com.kaisarnajar.secondbrain.ui.components.AiLabel
@@ -112,6 +120,24 @@ fun NotesScreen(
     val smartAvailable by viewModel.smartAvailable.collectAsState()
     val searchMode by viewModel.searchMode.collectAsState()
     val smartSearch by viewModel.smartSearch.collectAsState()
+    val folders by viewModel.folders.collectAsState()
+    val looseCount by viewModel.looseCount.collectAsState()
+    val selectedFolder by viewModel.selectedFolder.collectAsState()
+    val folderNames by viewModel.folderNames.collectAsState()
+    var foldersOpen by remember { mutableStateOf(false) }
+    val folderTitle = when (selectedFolder) {
+        NoteDao.FOLDER_ANY -> null
+        NoteDao.FOLDER_NONE -> "Not in a folder"
+        else -> folderNames[selectedFolder]
+    }
+    // Each row names its folder only when the list mixes folders.
+    val showFolders = selectedFolder == NoteDao.FOLDER_ANY
+    val folderActions = FolderActions(
+        folders = folders,
+        names = if (showFolders) folderNames else emptyMap(),
+        onMove = viewModel::moveNote,
+        onCreate = viewModel::createFolder
+    )
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -173,7 +199,7 @@ fun NotesScreen(
         if (firstNoteId != null) listState.animateScrollToItem(0)
     }
 
-    val isFiltering = searchQuery.isNotBlank() || selectedTag != null
+    val isFiltering = searchQuery.isNotBlank() || selectedTag != null || selectedFolder != NoteDao.FOLDER_ANY
     val dockInset = LocalDockInset.current
 
     Scaffold(
@@ -219,7 +245,8 @@ fun NotesScreen(
                         onImport = openImport,
                         onAddSamples = viewModel::addMockData,
                         onVoiceNote = openVoiceNote,
-                        startPadding = 0.dp
+                        startPadding = 0.dp,
+                        title = folderTitle ?: "Your notes"
                     )
                     SearchField(
                         query = searchQuery,
@@ -229,10 +256,15 @@ fun NotesScreen(
                     AnimatedVisibility(visible = smartAvailable && searchQuery.isNotBlank()) {
                         SearchModeRow(searchMode, smartSearch?.loading == true, viewModel::onSearchModeChange)
                     }
-                    if (allTags.isNotEmpty()) {
-                        Spacer(Modifier.height(Spacing.md))
-                        TagFilterRow(allTags, selectedTag, viewModel::onTagSelected)
-                    }
+                    Spacer(Modifier.height(Spacing.md))
+                    FilterRow(
+                        folderLabel = folderTitle ?: "All notes",
+                        folderChosen = folderTitle != null,
+                        onOpenFolders = { foldersOpen = true },
+                        tags = allTags,
+                        selectedTag = selectedTag,
+                        onSelectTag = viewModel::onTagSelected
+                    )
                     IndexingLine(indexStatus)
                 }
             }
@@ -253,7 +285,7 @@ fun NotesScreen(
                     items(smart.notes, key = { it.id }) { note ->
                         NoteGridItem(
                             Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo,
-                            score = smart.scores[note.id]
+                            folderActions, score = smart.scores[note.id]
                         )
                     }
                 }
@@ -262,11 +294,20 @@ fun NotesScreen(
 
             if (notes.isEmpty()) {
                 item(key = "no_results") {
-                    EmptyState(
-                        icon = Icons.Outlined.SearchOff,
-                        title = "No matching notes",
-                        message = "Try a different word or tag."
-                    )
+                    if (folderTitle != null && searchQuery.isBlank() && selectedTag == null) {
+                        EmptyState(
+                            icon = Icons.Outlined.FolderOpen,
+                            title = "Nothing in here yet",
+                            message = if (selectedFolder == NoteDao.FOLDER_NONE) "Every note is in a folder."
+                            else "Write a note while this folder is open, or long-press a note and choose Move to folder."
+                        )
+                    } else {
+                        EmptyState(
+                            icon = Icons.Outlined.SearchOff,
+                            title = "No matching notes",
+                            message = "Try a different word or tag."
+                        )
+                    }
                 }
             }
 
@@ -275,18 +316,32 @@ fun NotesScreen(
                     SectionHeader("Pinned", icon = Icons.Filled.PushPin, count = pinnedNotes.size)
                 }
                 items(pinnedNotes, key = { it.id }) { note ->
-                    NoteGridItem(Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo)
+                    NoteGridItem(Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo, folderActions)
                 }
             }
             if (otherNotes.isNotEmpty()) {
                 item(key = "header_others") {
-                    SectionHeader(if (pinnedNotes.isEmpty()) "All notes" else "Others", count = otherNotes.size)
+                    SectionHeader(if (pinnedNotes.isNotEmpty()) "Others" else if (folderTitle != null) "Notes" else "All notes", count = otherNotes.size)
                 }
                 items(otherNotes, key = { it.id }) { note ->
-                    NoteGridItem(Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo)
+                    NoteGridItem(Modifier.animateItem(), note, onNavigateToEditor, viewModel::togglePinned, deleteWithUndo, folderActions)
                 }
             }
         }
+    }
+
+    if (foldersOpen) {
+        FoldersSheet(
+            folders = folders,
+            totalCount = folders.sumOf { it.count } + looseCount,
+            looseCount = looseCount,
+            selected = selectedFolder,
+            onSelect = viewModel::onFolderSelected,
+            onCreate = viewModel::createFolder,
+            onRename = viewModel::renameFolder,
+            onDelete = { viewModel.deleteFolder(it.id) },
+            onDismiss = { foldersOpen = false }
+        )
     }
 
     importProgress?.let { ImportingDialog(it) }
@@ -338,11 +393,12 @@ private fun HomeHeader(
     onImport: () -> Unit,
     onAddSamples: () -> Unit,
     onVoiceNote: (() -> Unit)?,
-    startPadding: androidx.compose.ui.unit.Dp = Spacing.screen
+    startPadding: androidx.compose.ui.unit.Dp = Spacing.screen,
+    title: String = "Your notes"
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     ScreenHeader(
-        title = "Your notes",
+        title = title,
         eyebrow = remember { DateLabels.greeting() },
         startPadding = startPadding
     ) {
@@ -374,27 +430,74 @@ private fun HomeHeader(
     }
 }
 
+/** Moving notes between folders, handed to each row. */
+private class FolderActions(
+    val folders: List<FolderWithCount>,
+    /** Folder names to show on rows; empty when the list is one folder. */
+    val names: Map<Long, String>,
+    val onMove: (Long, Long?) -> Unit,
+    val onCreate: suspend (String) -> Result<Long>
+)
+
+/** The folder being shown, which opens the folders sheet, then the tags. */
 @Composable
-private fun TagFilterRow(tags: List<String>, selected: String?, onSelect: (String?) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        item {
+private fun FilterRow(
+    folderLabel: String,
+    folderChosen: Boolean,
+    onOpenFolders: () -> Unit,
+    tags: List<String>,
+    selectedTag: String?,
+    onSelectTag: (String?) -> Unit
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        item(key = "folder") {
             FilterChip(
-                selected = selected == null,
-                onClick = { onSelect(null) },
-                label = { Text("All") },
+                selected = folderChosen,
+                onClick = onOpenFolders,
+                label = { Text(folderLabel, maxLines = 1) },
+                leadingIcon = {
+                    Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
+                },
+                trailingIcon = {
+                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
+                },
                 colors = inkChipColors(),
-                shape = CircleShape
+                shape = CircleShape,
+                modifier = Modifier.semantics { contentDescription = "Folder: $folderLabel. Choose a folder" }
             )
         }
-        items(tags, key = { it }) { tag ->
-            FilterChip(
-                selected = selected == tag,
-                onClick = { onSelect(tag) },
-                label = { Text("#$tag") },
-                colors = inkChipColors(),
-                shape = CircleShape
-            )
+        if (tags.isNotEmpty()) {
+            item(key = "divider") {
+                Box(
+                    Modifier
+                        .padding(horizontal = Spacing.xs)
+                        .size(width = 1.dp, height = 20.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+            }
+            tagChips(tags, selectedTag, onSelectTag)
         }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.tagChips(tags: List<String>, selected: String?, onSelect: (String?) -> Unit) {
+    item(key = "all_tags") {
+        FilterChip(
+            selected = selected == null,
+            onClick = { onSelect(null) },
+            label = { Text("All tags") },
+            colors = inkChipColors(),
+            shape = CircleShape
+        )
+    }
+    items(tags, key = { "tag:$it" }) { tag ->
+        FilterChip(
+            selected = selected == tag,
+            onClick = { onSelect(tag) },
+            label = { Text("#$tag") },
+            colors = inkChipColors(),
+            shape = CircleShape
+        )
     }
 }
 
@@ -404,6 +507,7 @@ private fun inkChipColors() = FilterChipDefaults.filterChipColors(
     selectedContainerColor = MaterialTheme.colorScheme.secondary,
     selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
     selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondary,
+    selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondary,
     labelColor = MaterialTheme.colorScheme.onSurfaceVariant
 )
 
@@ -415,15 +519,18 @@ private fun NoteGridItem(
     onNavigateToEditor: (Long?, Boolean) -> Unit,
     onTogglePin: (NoteEntity) -> Unit,
     onDelete: (NoteEntity) -> Unit,
+    folderActions: FolderActions,
     score: Float? = null
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
     NoteRow(
         note = note,
         modifier = modifier,
         score = score,
+        folder = note.folderId?.let { folderActions.names[it] },
         onClick = { onNavigateToEditor(note.id, false) },
         onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -437,7 +544,18 @@ private fun NoteGridItem(
             onTogglePin = { onTogglePin(note) },
             onEdit = { onNavigateToEditor(note.id, true) },
             onShare = { shareNote(context, note) },
-            onDelete = { onDelete(note) }
+            onDelete = { onDelete(note) },
+            onMove = { moving = true }
+        )
+    }
+    if (moving) {
+        MoveToFolderSheet(
+            noteTitle = note.title,
+            folders = folderActions.folders,
+            current = note.folderId,
+            onMove = { folderActions.onMove(note.id, it) },
+            onCreate = folderActions.onCreate,
+            onDismiss = { moving = false }
         )
     }
 }
