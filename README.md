@@ -215,4 +215,6 @@ hear from you.
 
 ## License
 
-Copyright © 2026 Kaisar Ahmad Najar. All rights reserved.
+Released under the [MIT License](LICENSE). Copyright © 2026 Kaisar Ahmad Najar.
+
+The bundled fonts (Inter, JetBrains Mono and Newsreader) stay under the [SIL Open Font License](app/src/main/assets/licenses).
